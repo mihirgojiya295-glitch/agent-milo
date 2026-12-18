@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+milo-memory.json
+outputs/
+.env

@@ -1,0 +1,98 @@
+{
+  "routing_cases": 14,
+  "routing_correct": 14,
+  "routing_accuracy": 1.0,
+  "language_cases": 7,
+  "language_correct": 7,
+  "language_accuracy": 1.0,
+  "code_templates": 12,
+  "templates_compile": 12,
+  "kb_chunks": 29,
+  "seconds": 1.44,
+  "details": [
+    {
+      "input": "What is overfitting?",
+      "expected": "kb_search",
+      "got": "kb_search",
+      "ok": true
+    },
+    {
+      "input": "Explain RAG",
+      "expected": "kb_search",
+      "got": "kb_search",
+      "ok": true
+    },
+    {
+      "input": "What is a neural network?",
+      "expected": "kb_search",
+      "got": "kb_search",
+      "ok": true
+    },
+    {
+      "input": "machine learning kya hai samjhao",
+      "expected": "kb_search",
+      "got": "kb_search",
+      "ok": true
+    },
+    {
+      "input": "calculate 128 * 46",
+      "expected": "calculator",
+      "got": "calculator",
+      "ok": true
+    },
+    {
+      "input": "what is 999 / 3",
+      "expected": "calculator",
+      "got": "calculator",
+      "ok": true
+    },
+    {
+      "input": "convert 10 km to miles",
+      "expected": "unit_convert",
+      "got": "unit_convert",
+      "ok": true
+    },
+    {
+      "input": "write python code for fibonacci",
+      "expected": "code_write",
+      "got": "code_write",
+      "ok": true
+    },
+    {
+      "input": "write code for binary search",
+      "expected": "code_write",
+      "got": "code_write",
+      "ok": true
+    },
+    {
+      "input": "make an image of a robot",
+      "expected": "image_create",
+      "got": "image_create",
+      "ok": true
+    },
+    {
+      "input": "make a video of a sunset",
+      "expected": "video_create",
+      "got": "video_create",
+      "ok": true
+    },
+    {
+      "input": "kem cho",
+      "expected": "greeting",
+      "got": "greeting",
+      "ok": true
+    },
+    {
+      "input": "who are you",
+      "expected": "identity",
+      "got": "identity",
+      "ok": true
+    },
+    {
+      "input": "What is the capital of planet Zorblax?",
+      "expected": "fallback",
+      "got": "fallback",
+      "ok": true
+    }
+  ]
+}
