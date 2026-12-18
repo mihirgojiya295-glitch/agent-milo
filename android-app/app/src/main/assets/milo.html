@@ -1,0 +1,1795 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Agent Milo — Offline App</title>
+<style>
+  :root{
+    --bg:#f4f1ea; --panel:#fffdf8; --panel2:#efe9dc; --ink:#1c2430; --muted:#5d6878;
+    --line:#ddd3bf; --brand:#0f766e; --brand-ink:#ffffff; --amber:#d97706; --amber-soft:#fdf0dc;
+    --teal-soft:#e0f2ef; --user:#0f766e; --user-ink:#fff; --bot:#ffffff; --code-bg:#141b26; --code-ink:#e6edf3;
+    --shadow:0 10px 30px rgba(28,36,48,.10); --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#10151d; --panel:#18202c; --panel2:#1f2938; --ink:#eef2f7; --muted:#a7b3c4;
+      --line:#2c394d; --brand:#2dd4bf; --brand-ink:#06231f; --amber:#fbbf24; --amber-soft:#2c2412;
+      --teal-soft:#12312d; --user:#0d9488; --user-ink:#fff; --bot:#1f2938; --code-bg:#0b1018; --code-ink:#e6edf3;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,"Noto Sans",sans-serif;
+    line-height:1.55; padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button,[role="button"],select,summary{min-height:2.5rem}
+  :focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+  /* ---------- header ---------- */
+  header.top{
+    position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line);
+  }
+  .top-inner{max-width:1120px;margin:0 auto;padding:.65rem 1rem;display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+  .avatar{flex:0 0 auto;width:52px;height:52px;border-radius:16px;background:var(--teal-soft);display:grid;place-items:center;border:1px solid var(--line)}
+  .who{flex:1 1 180px;min-width:0}
+  .who h1{font-size:1.25rem;margin:0;line-height:1.15;letter-spacing:-.01em}
+  .status{margin:.15rem 0 0;font-size:.86rem;color:var(--muted);display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+  .dot{width:10px;height:10px;border-radius:50%;background:#22c55e;flex:0 0 auto}
+  .dot.off{background:var(--amber)}
+  .btn{
+    border:1px solid var(--line);background:var(--panel);border-radius:999px;
+    padding:.55rem 1.05rem;font-weight:650;display:inline-flex;align-items:center;gap:.45rem;
+    text-decoration:none;color:var(--ink);
+  }
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+  .btn.amber{background:var(--amber);border-color:var(--amber);color:#1c1402}
+  .btn:active{transform:translateY(1px)}
+  .btn[disabled]{opacity:.55;cursor:not-allowed}
+
+  /* ---------- layout ---------- */
+  .shell{max-width:1120px;margin:0 auto;padding:1rem;display:grid;grid-template-columns:210px 1fr;gap:1.1rem;align-items:start}
+  nav.tabs{display:flex;flex-direction:column;gap:.45rem;position:sticky;top:92px}
+  nav.tabs button{
+    text-align:left;border:1px solid transparent;background:transparent;border-radius:14px;
+    padding:.7rem .9rem;font-weight:650;display:flex;gap:.6rem;align-items:center;width:100%;
+  }
+  nav.tabs button .ic{font-size:1.05rem;width:1.4rem;text-align:center}
+  nav.tabs button small{display:block;font-weight:500;color:var(--muted);font-size:.78rem}
+  nav.tabs button.active{background:var(--panel);border-color:var(--line);box-shadow:var(--shadow)}
+  .side-note{margin-top:.6rem;background:var(--amber-soft);border:1px solid var(--line);border-radius:var(--radius);padding:.85rem;font-size:.88rem}
+  .side-note strong{display:block;margin-bottom:.25rem}
+  main{min-width:0}
+  section.panel{display:none;background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:1.1rem}
+  section.panel.active{display:block}
+  section.panel h2{margin:.1rem 0 .35rem;font-size:1.35rem;letter-spacing:-.01em}
+  .lede{color:var(--muted);margin:0 0 1rem;max-width:62ch}
+
+  /* ---------- chat ---------- */
+  .chat-tools{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.8rem}
+  .chat-tools label{font-size:.9rem;font-weight:650;display:inline-flex;align-items:center;gap:.45rem;padding:.35rem .2rem;min-height:2.5rem}
+  select,input[type="text"],textarea{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:.6rem .8rem;min-height:2.75rem;
+  }
+  #messages{
+    display:flex;flex-direction:column;gap:.7rem;height:min(56vh,560px);min-height:320px;
+    overflow-y:auto;padding:.4rem .2rem .8rem;scroll-behavior:smooth;
+  }
+  .msg{max-width:86%;padding:.75rem .95rem;border-radius:18px;white-space:pre-wrap;word-break:break-word;font-size:.98rem}
+  .msg.bot{background:var(--bot);border:1px solid var(--line);border-bottom-left-radius:6px;align-self:flex-start}
+  .msg.user{background:var(--user);color:var(--user-ink);border-bottom-right-radius:6px;align-self:flex-end}
+  .msg .who-line{font-size:.74rem;font-weight:750;letter-spacing:.04em;text-transform:uppercase;opacity:.65;margin-bottom:.3rem}
+  .msg img.gen{max-width:100%;border-radius:12px;display:block;margin:.5rem 0}
+  .msg pre,.codebox{
+    background:var(--code-bg);color:var(--code-ink);border-radius:14px;padding:1rem;overflow:auto;
+    font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.86rem;line-height:1.55;white-space:pre;
+  }
+  .msg pre{margin:.6rem 0;max-width:100%}
+  .mini-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
+  .mini-actions .btn{padding:.4rem .8rem;font-size:.86rem;min-height:2.5rem}
+  .chips{display:flex;gap:.5rem;flex-wrap:wrap;margin:.4rem 0 .8rem}
+  .chips button{
+    border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:.5rem .9rem;font-size:.88rem;font-weight:600;
+  }
+  .composer{display:flex;gap:.55rem;align-items:flex-end}
+  .composer textarea{flex:1;resize:none;max-height:130px}
+  .icon-btn{
+    flex:0 0 auto;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);
+    background:var(--panel2);font-size:1.15rem;display:grid;place-items:center;
+  }
+  .icon-btn.send{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:800}
+  .hint{font-size:.82rem;color:var(--muted);margin:.55rem 0 0}
+
+  /* ---------- tools ---------- */
+  .form-row{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.9rem}
+  .form-row input[type="text"]{flex:1 1 240px}
+  .form-row select{flex:0 1 190px}
+  canvas.stage{width:100%;height:auto;border-radius:16px;border:1px solid var(--line);display:block;background:#0b1020}
+  .actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.9rem}
+  .codebox{min-height:300px;margin:0}
+
+  /* ---------- guide ---------- */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:.9rem;margin:1rem 0}
+  .step{background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);padding:1rem}
+  .step .num{
+    width:34px;height:34px;border-radius:50%;background:var(--brand);color:var(--brand-ink);
+    display:grid;place-items:center;font-weight:800;margin-bottom:.55rem;
+  }
+  .step h3{margin:.1rem 0 .35rem;font-size:1.02rem}
+  .step p{margin:0;color:var(--muted);font-size:.92rem}
+  table{width:100%;border-collapse:collapse;margin:.6rem 0 1.2rem;font-size:.93rem}
+  th,td{text-align:left;padding:.6rem .7rem;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .guide h3{margin:1.3rem 0 .4rem}
+  .guide p,.guide li{color:var(--muted)}
+  .guide strong{color:var(--ink)}
+  .callout{background:var(--teal-soft);border:1px solid var(--line);border-radius:var(--radius);padding:1rem;margin:1rem 0}
+  .callout p{margin:.3rem 0;color:var(--ink)}
+  code.inline{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:.05rem .4rem;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;color:var(--ink)}
+  footer{max-width:1120px;margin:0 auto;padding:0 1rem 2rem;color:var(--muted);font-size:.86rem}
+
+  #toast{
+    position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);
+    padding:.7rem 1.1rem;border-radius:999px;font-weight:650;font-size:.92rem;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;z-index:50;max-width:92vw;text-align:center;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:820px){
+    .shell{grid-template-columns:1fr;padding:.8rem}
+    nav.tabs{position:static;flex-direction:row;flex-wrap:wrap}
+    nav.tabs button{width:auto;flex:1 1 30%;justify-content:center;padding:.6rem .4rem}
+    nav.tabs button small{display:none}
+    .side-note{display:none}
+    .steps{grid-template-columns:1fr}
+    .msg{max-width:94%}
+    #messages{height:52vh}
+    .top-inner{gap:.6rem}
+    .who h1{font-size:1.1rem}
+    table,thead,tbody,tr,th,td{display:block}
+    thead{display:none}
+    tr{border-bottom:1px solid var(--line);padding:.5rem 0}
+    td{border:none;padding:.25rem .2rem}
+    td:first-child{font-weight:750;color:var(--ink)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    #messages{scroll-behavior:auto}
+    #toast{transition:none}
+  }
+</style>
+
+<style id="milo-claude-style-chat">
+/* Muse-style clean chat interface for Agent Milo (original Milo branding) */
+:root{--bg:#f7f5f0;--panel:#fffdf9;--panel2:#efeae0;--ink:#1f1e1c;--muted:#6f6a61;--line:#e3ded2;--brand:#0f766e;--user:#e9e5da;--user-ink:#1f1e1c;--bot:#ffffff;--shadow:0 2px 14px rgba(31,30,28,.07)}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--panel:#26241f;--panel2:#302d27;--ink:#f2efe8;--muted:#aaa396;--line:#3a372f;--user:#3a372f;--user-ink:#f2efe8;--bot:#26241f}}
+body{background:var(--bg)}
+header.top{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top-inner{max-width:860px;padding:.55rem 1rem;flex-wrap:nowrap}
+.avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);border:none;box-shadow:var(--shadow)}
+.avatar svg{width:30px;height:30px}
+.who h1{font-size:1.05rem;font-weight:700}
+.status{font-size:.78rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell{max-width:860px;display:block;padding:.6rem 1rem 1rem}
+nav.tabs{position:static;flex-direction:row;overflow-x:auto;gap:.4rem;padding:.2rem 0 .6rem;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{width:auto;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;padding:.45rem .85rem;background:var(--panel);font-size:.9rem}
+nav.tabs button small{display:none}
+nav.tabs button.active{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
+.side-note,footer{display:none}
+section.panel{background:transparent;border:none;box-shadow:none;padding:0;border-radius:0}
+#panel-chat h2,#panel-chat .lede{display:none}
+.chat-tools{justify-content:flex-end;margin:0 0 .3rem;gap:.4rem}
+.chat-tools label{font-size:.8rem;color:var(--muted)}
+.chat-tools select{min-height:2.2rem;padding:.25rem .5rem;border-radius:999px}
+.chat-tools .btn{padding:.35rem .8rem;font-size:.82rem}
+#messages{height:calc(100dvh - 330px);min-height:300px;gap:1rem;padding:1rem .1rem}
+.msg{max-width:82%;padding:.8rem 1.05rem;border-radius:22px;font-size:1rem;line-height:1.6;box-shadow:var(--shadow)}
+.msg.bot{background:var(--bot);border:1px solid var(--line);border-bottom-left-radius:8px;margin-left:46px;position:relative}
+.msg.bot::before{content:"M";position:absolute;left:-46px;bottom:0;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);color:#fff;display:grid;place-items:center;font-weight:800;font-size:.95rem;box-shadow:var(--shadow)}
+.msg.user{background:var(--user);color:var(--user-ink);border:none;border-bottom-right-radius:8px}
+.msg .who-line{display:none}
+.chips{flex-wrap:nowrap;overflow-x:auto;padding:.3rem .1rem .7rem;margin:0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);padding:.55rem 1rem}
+.composer{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:6px;box-shadow:0 8px 30px rgba(31,30,28,.13);align-items:flex-end}
+.composer textarea{border:none;background:transparent;box-shadow:none;padding:.7rem .6rem;font-size:1rem;min-height:44px}
+.composer textarea:focus{outline:none}
+.icon-btn{width:44px;height:44px;border:none;background:transparent}
+.icon-btn.send{background:var(--brand);color:#fff}
+.hint{text-align:center}
+@media(max-width:820px){.shell{padding:.4rem .7rem}.msg{max-width:88%}#messages{height:calc(100dvh - 320px)}.status span:last-child{display:none}}
+</style>
+
+<style id="milo-smooth-animations">
+/* Smooth Claude-style motion for Agent Milo */
+:root{--ease:cubic-bezier(.22,1,.36,1)}
+@keyframes miloMsgIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes miloFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes miloChipIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes miloPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes miloShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.msg{animation:miloMsgIn .45s var(--ease) both;transform-origin:bottom left}
+.msg.user{transform-origin:bottom right}
+.msg.bot::before{animation:miloFadeIn .4s var(--ease) both}
+section.panel.active{animation:miloFadeIn .35s var(--ease) both}
+.chips button{animation:miloChipIn .5s var(--ease) both;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .25s}
+.chips button:nth-child(2){animation-delay:.05s}.chips button:nth-child(3){animation-delay:.1s}
+.chips button:nth-child(4){animation-delay:.15s}.chips button:nth-child(5){animation-delay:.2s}
+.chips button:nth-child(6){animation-delay:.25s}.chips button:nth-child(7){animation-delay:.3s}
+.chips button:nth-child(8){animation-delay:.35s}
+.chips button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(31,30,28,.12)}
+.chips button:active{transform:scale(.96)}
+.composer{transition:box-shadow .35s var(--ease),border-color .35s,transform .35s var(--ease)}
+.composer:focus-within{box-shadow:0 12px 36px rgba(15,118,110,.20);border-color:#14b8a6;transform:translateY(-1px)}
+.icon-btn{transition:transform .25s var(--ease),background .25s}
+.icon-btn:hover{transform:scale(1.08)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.send:hover{transform:scale(1.1) rotate(-6deg)}
+nav.tabs button{transition:all .3s var(--ease)}
+nav.tabs button:active{transform:scale(.96)}
+.avatar{transition:transform .35s var(--ease)}
+.avatar:hover{transform:scale(1.06) rotate(-3deg)}
+.dot{animation:miloPulse 2.2s ease-in-out infinite}
+.btn{transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.btn:hover{transform:translateY(-1px)}
+#messages{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){.msg,.chips button,section.panel.active,.dot{animation:none!important}*{transition:none!important}}
+</style>
+<style>#downloadAppBtn{display:none!important}</style></head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="avatar" aria-hidden="true">
+      <svg width="38" height="38" viewBox="0 0 48 48" role="img" aria-label="Milo robot">
+        <rect x="9" y="14" width="30" height="24" rx="8" fill="#0f766e"/>
+        <rect x="22.5" y="6" width="3" height="8" rx="1.5" fill="#d97706"/>
+        <circle cx="24" cy="5" r="3.2" fill="#d97706"/>
+        <circle cx="18" cy="25" r="3.4" fill="#fff"/>
+        <circle cx="30" cy="25" r="3.4" fill="#fff"/>
+        <path d="M18 32.5c2 2 10 2 12 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <rect x="5" y="22" width="4" height="9" rx="2" fill="#d97706"/>
+        <rect x="39" y="22" width="4" height="9" rx="2" fill="#d97706"/>
+      </svg>
+    </div>
+    <div class="who">
+      <h1>Agent Milo</h1>
+      <p class="status"><span class="dot" id="netDot"></span><span id="netText">Checking connection…</span><span>· Built-in brain, no account, no internet needed after download</span></p>
+    </div>
+    <button class="btn amber" id="downloadAppBtn" type="button">⬇ Download offline app</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="tabs" aria-label="Milo tools">
+    <button type="button" class="active" data-tab="chat"><span class="ic">💬</span><span>Chat<small>Sawal-jawab, kisi bhi language me</small></span></button>
+    <button type="button" data-tab="code"><span class="ic">⌨️</span><span>Code<small>Python, JS, HTML templates</small></span></button>
+    <button type="button" data-tab="image"><span class="ic">🎨</span><span>Image<small>Poster / art banao, PNG download</small></span></button>
+    <button type="button" data-tab="video"><span class="ic">🎬</span><span>Video<small>Animated clip, WebM download</small></span></button>
+    <button type="button" data-tab="guide"><span class="ic">📖</span><span>How to use<small>Offline setup, step by step</small></span></button>
+    <div class="side-note">
+      <strong>Offline use ka shortcut</strong>
+      Upar wala <em>Download offline app</em> dabao — ek hi file milegi. Use phone/computer me save karke bina internet kholo, Milo chalega.
+    </div>
+  </nav>
+
+  <main>
+    <!-- ================= CHAT ================= -->
+    <section class="panel active" id="panel-chat" aria-label="Chat with Milo">
+      <h2>Milo se baat karo</h2>
+      <p class="lede">Hindi, English, Hinglish ya Gujarati — jis language me likhoge, Milo usi me jawab dega. Code, image aur video bhi yahi se maang sakte ho.</p>
+
+      <div class="chat-tools">
+        <label for="langSel">Language
+          <select id="langSel">
+            <option value="auto" selected>Auto-detect</option>
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="hinglish">Hinglish</option>
+            <option value="gu">ગુજરાતી</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="speakToggle" /> 🔊 Milo bole bhi (voice reply)</label>
+        <button class="btn" id="clearChatBtn" type="button">Clear chat</button>
+      </div>
+
+      <div id="messages" aria-live="polite"></div>
+
+      <div class="chips" id="chips">
+        <button type="button">Milo, tum kya kar sakte ho?</button>
+        <button type="button">Python me calculator ka code do</button>
+        <button type="button">Sunset ki image banao</button>
+        <button type="button">Ek chhota video banao</button>
+        <button type="button">Machine learning kya hai?</button>
+        <button type="button">Offline kaise use karu?</button>
+        <button type="button">25 * 48 + 120</button>
+        <button type="button">Translate: thank you</button>
+      </div>
+
+      <form class="composer" id="composer">
+        <button class="icon-btn" id="micBtn" type="button" aria-label="Voice input" title="Bolke likho">🎤</button>
+        <textarea id="chatInput" rows="1" placeholder="Milo se kuch bhi pucho… / Ask Milo anything…" aria-label="Message to Milo"></textarea>
+        <button class="icon-btn send" type="submit" aria-label="Send">➤</button>
+      </form>
+      <p class="hint">Enter = bhejo · Shift+Enter = nayi line · Mic kuch browsers me internet maang sakta hai, typing hamesha offline chalegi.</p>
+    </section>
+
+    <!-- ================= CODE ================= -->
+    <section class="panel" id="panel-code" aria-label="Code generator">
+      <h2>Code banao</h2>
+      <p class="lede">Batao kya banana hai — calculator, to-do app, login page, Fibonacci, API call… Milo ready-to-run code dega, copy ya file download kar lo.</p>
+      <div class="form-row">
+        <input type="text" id="codePrompt" placeholder="e.g. Python me to-do list app" aria-label="What code do you want" />
+        <select id="codeLang" aria-label="Programming language">
+          <option value="auto">Auto language</option>
+          <option value="python">Python</option>
+          <option value="javascript">JavaScript</option>
+          <option value="html">HTML / CSS / JS</option>
+        </select>
+        <button class="btn primary" id="genCodeBtn" type="button">Code banao</button>
+      </div>
+      <div class="chips" id="codeChips">
+        <button type="button">Python calculator</button>
+        <button type="button">JavaScript to-do app</button>
+        <button type="button">HTML login page</button>
+        <button type="button">Python Fibonacci series</button>
+        <button type="button">JavaScript API fetch</button>
+        <button type="button">Python chatbot</button>
+      </div>
+      <pre class="codebox" id="codeOut">// Yahan code aayega. Upar likho kya banana hai, phir “Code banao” dabao.</pre>
+      <div class="actions">
+        <button class="btn" id="copyCodeBtn" type="button">📋 Copy code</button>
+        <button class="btn" id="dlCodeBtn" type="button">⬇ Download file</button>
+      </div>
+    </section>
+
+    <!-- ================= IMAGE ================= -->
+    <section class="panel" id="panel-image" aria-label="Image creator">
+      <h2>Image banao</h2>
+      <p class="lede">Prompt likho, Milo usi se ek poster/art banayega — sunset, space, city, ocean ya abstract. Har prompt se alag design banta hai, PNG download kar sakte ho.</p>
+      <div class="form-row">
+        <input type="text" id="imgPrompt" placeholder="e.g. Jamnagar sunset, pahad aur nadi" aria-label="Image prompt" />
+        <select id="imgStyle" aria-label="Image style">
+          <option value="auto">Auto style</option>
+          <option value="sunset">🌅 Sunset / Nature</option>
+          <option value="space">🚀 Space</option>
+          <option value="city">🌆 City</option>
+          <option value="ocean">🌊 Ocean</option>
+          <option value="abstract">🌀 Abstract</option>
+        </select>
+        <button class="btn primary" id="genImgBtn" type="button">Image banao</button>
+      </div>
+      <canvas class="stage" id="imgCanvas" width="960" height="640" aria-label="Generated image preview"></canvas>
+      <div class="actions">
+        <button class="btn" id="dlImgBtn" type="button">⬇ PNG download</button>
+        <button class="btn" id="varyImgBtn" type="button">🔀 Dusra version</button>
+      </div>
+    </section>
+
+    <!-- ================= VIDEO ================= -->
+    <section class="panel" id="panel-video" aria-label="Video creator">
+      <h2>Video banao</h2>
+      <p class="lede">Prompt se animated clip banta hai — title ke saath. Preview dekho, phir record karke 4-second ki video file download kar lo.</p>
+      <div class="form-row">
+        <input type="text" id="vidPrompt" placeholder="e.g. Agent Milo — mera AI dost" aria-label="Video prompt" />
+        <select id="vidStyle" aria-label="Video style">
+          <option value="space">🚀 Space</option>
+          <option value="sunset">🌅 Sunset</option>
+          <option value="ocean">🌊 Ocean</option>
+          <option value="abstract">🌀 Abstract</option>
+        </select>
+        <button class="btn primary" id="playVidBtn" type="button">▶ Preview chalao</button>
+      </div>
+      <canvas class="stage" id="vidCanvas" width="960" height="540" aria-label="Video preview"></canvas>
+      <div class="actions">
+        <button class="btn amber" id="recVidBtn" type="button">⏺ Record + video download (4 sec)</button>
+        <button class="btn" id="stopVidBtn" type="button">⏸ Preview roko</button>
+      </div>
+      <p class="hint" id="vidHint">Video WebM format me download hogi — Chrome/Android aur zyadaatar players me chalti hai.</p>
+    </section>
+
+    <!-- ================= GUIDE ================= -->
+    <section class="panel guide" id="panel-guide" aria-label="How to use Milo offline">
+      <h2>Milo ko offline kaise use karein</h2>
+      <p class="lede">Milo ek hi file me band hai — koi server, koi account, koi API key nahi. Ek baar download kar lo, phir bina internet ke kabhi bhi kholo.</p>
+
+      <div class="steps">
+        <div class="step">
+          <div class="num">1</div>
+          <h3>App download karo</h3>
+          <p>Upar <strong>“⬇ Download offline app”</strong> dabao. <code class="inline">agent-milo.html</code> naam ki ek file download hogi — yahi poora Milo hai.</p>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <h3>File kholo</h3>
+          <p><strong>Android:</strong> Files/Downloads me file tap karo, Chrome se kholo.<br>
+          <strong>iPhone:</strong> Files app me file tap karo.<br>
+          <strong>Computer:</strong> file par double-click — browser me khul jayegi.</p>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <h3>Offline use karo</h3>
+          <p>Internet band karke bhi chat, code, image aur video sab chalega. Home screen par shortcut bana lo to app jaisa lagega (browser menu → “Add to Home screen”).</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn amber" id="downloadAppBtn2" type="button">⬇ Abhi Milo download karo</button>
+      </div>
+
+      <h3>Kya-kya kar sakta hai Milo (bina internet)</h3>
+      <table>
+        <thead><tr><th>Kaam</th><th>Example — aise bolo</th></tr></thead>
+        <tbody>
+          <tr><td>Sawal-jawab</td><td>“Machine learning kya hai?” · “What is an API?” · “GitHub kaise use karu?”</td></tr>
+          <tr><td>Code likhna</td><td>“Python me calculator ka code do” · “HTML login page banao”</td></tr>
+          <tr><td>Image banana</td><td>“Space ki image banao” · “Sunset poster banao”</td></tr>
+          <tr><td>Video banana</td><td>“Ek chhota video banao” — phir Video tab se record + download</td></tr>
+          <tr><td>Hisab-kitab</td><td>“25 * 48 + 120” · “1500 ka 18% kitna?” type ke sawal ki jagah seedha expression likho</td></tr>
+          <tr><td>Translation</td><td>“Translate: thank you” · “good morning ka matlab”</td></tr>
+          <tr><td>Career help</td><td>“Resume kaise banau?” · “Interview tips do” · “Project idea do”</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Language samajhta hai</h3>
+      <p>Milo <strong>English, हिन्दी, Hinglish aur ગુજરાતી</strong> pehchanta hai aur usi language me jawab deta hai. Chat ke upar language khud bhi chun sakte ho. Kuch examples:</p>
+      <ul>
+        <li>English — “What can you do, Milo?”</li>
+        <li>हिन्दी — “मिलो, तुम क्या कर सकते हो?”</li>
+        <li>Hinglish — “Milo bro, code likhna sikhao”</li>
+        <li>ગુજરાતી — “મિલો, તું શું કરી શકે છે?”</li>
+      </ul>
+
+      <div class="callout">
+        <p><strong>Sach baat, saaf baat:</strong> ye offline Milo apne built-in dimaag se chalta hai — isliye ye tez hai, private hai aur bina internet chalta hai, lekin ye Muse jaise bade cloud AI jitna sab-kuch nahi janta. Jo topic iske andar hai (coding, AI/ML basics, career, hisab, translation) usme solid jawab dega; uske bahar ke sawal par ye saaf bol dega ki use nahi pata, jhooth nahi banayega.</p>
+      </div>
+
+      <h3>Aur bada dimaag chahiye, wo bhi offline?</h3>
+      <p>Computer par ek asli local AI model bhi chala sakte ho — <strong>Ollama</strong> ya <strong>LM Studio</strong> jaise free apps install karke ek chhota model (jaise Llama ya Qwen ka small version) download kar lo. Uske baad chat poori offline chalti hai. Dhyan rahe: model kai GB ka hota hai aur achhi RAM maangta hai, isliye ye computer ke liye hai, phone ke liye nahi. Phone par ye wala Milo hi sabse halka aur asaan rahega.</p>
+
+      <h3>Common sawal</h3>
+      <p><strong>Kya mera data kahin jata hai?</strong> Nahi. Sab kuch tumhare browser ke andar hota hai — kuch bhi upload nahi hota.</p>
+      <p><strong>Chat save hoti hai?</strong> Nahi, page band karte hi chat saaf ho jati hai. Zaroori code/image/video download karke rakh lo.</p>
+      <p><strong>File dost ko bhej sakta hu?</strong> Haan — <code class="inline">agent-milo.html</code> WhatsApp/email se bhej do, uske phone par bhi bina internet chalegi.</p>
+    </section>
+  </main>
+</div>
+
+<footer>Agent Milo · Ek file, poora offline app — chat, code, image, video. Download karke kahin bhi le jao.</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+
+/* ================= toast ================= */
+var toastTimer = null;
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 3200);
+}
+
+/* ================= online / offline status ================= */
+function netStatus(){
+  var on = navigator.onLine;
+  $("netDot").className = "dot" + (on ? "" : " off");
+  $("netText").textContent = on ? "Online — Milo offline bhi chalega" : "Offline ho — Milo phir bhi chal raha hai ✓";
+}
+window.addEventListener("online", netStatus);
+window.addEventListener("offline", netStatus);
+netStatus();
+
+/* ================= tabs ================= */
+var tabBtns = document.querySelectorAll("nav.tabs button[data-tab]");
+function showTab(name){
+  tabBtns.forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-tab") === name); });
+  ["chat","code","image","video","guide"].forEach(function(n){
+    $("panel-" + n).classList.toggle("active", n === name);
+  });
+  if(name !== "video") stopVideo();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+tabBtns.forEach(function(b){
+  b.addEventListener("click", function(){ showTab(b.getAttribute("data-tab")); });
+});
+
+/* ================= download this app as one offline file ================= */
+function downloadApp(){
+  var clone = document.documentElement.cloneNode(true);
+  var msgs = clone.querySelector("#messages");
+  if(msgs) msgs.innerHTML = "";
+  var codeOut = clone.querySelector("#codeOut");
+  if(codeOut) codeOut.textContent = "// Yahan code aayega. Upar likho kya banana hai, phir “Code banao” dabao.";
+  clone.querySelectorAll("section.panel").forEach(function(p){ p.classList.toggle("active", p.id === "panel-chat"); });
+  clone.querySelectorAll("nav.tabs button[data-tab]").forEach(function(b){
+    b.classList.toggle("active", b.getAttribute("data-tab") === "chat");
+  });
+  var html = "<!doctype html>\n" + clone.outerHTML;
+  var blob = new Blob([html], {type:"text/html"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "agent-milo.html";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  toast("Milo download ho gaya — file kholo, bina internet chalega ✓");
+}
+$("downloadAppBtn").addEventListener("click", downloadApp);
+$("downloadAppBtn2").addEventListener("click", downloadApp);
+
+/* ================= language detection ================= */
+var HINGLISH_WORDS = ["kya","hai","kaise","karo","kar","banao","bana","do","mujhe","mera","meri","tum","aap","nahi","haan","bro","yaar","chahiye","sikhao","batao","matlab","ka","ki","ke","me","mein","aur","bhi","kyu","kyun","kab","kahan","accha","theek","samjhao","likho","chhota","bada","kaam","dost","abhi","phir","wala","wali","hoga","hogi","sakte","sakta","raha","rahi","gaya","gayi","kuch","sab","ek","yeh","woh","iska","uska","offline","use","karu","karun","dena","lena","aata","aati"];
+function detectLang(text){
+  var sel = $("langSel").value;
+  if(sel !== "auto") return sel;
+  if(/[\u0A80-\u0AFF]/.test(text)) return "gu";          // Gujarati script
+  if(/[\u0900-\u097F]/.test(text)) return "hi";          // Devanagari
+  var words = text.toLowerCase().replace(/[^a-z\s]/g," ").split(/\s+/);
+  var hits = 0;
+  words.forEach(function(w){ if(HINGLISH_WORDS.indexOf(w) !== -1) hits++; });
+  if(hits >= 1 && hits >= Math.max(1, words.length * 0.18)) return "hinglish";
+  return "en";
+}
+function pick(lang, en, hi, hinglish, gu){
+  if(lang === "hi") return hi;
+  if(lang === "gu") return gu;
+  if(lang === "hinglish") return hinglish;
+  return en;
+}
+
+/* ================= chat rendering ================= */
+var messagesEl = $("messages");
+var codeStore = {}; var codeSeq = 0;
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function addMsg(role, html, isHtml){
+  var div = document.createElement("div");
+  div.className = "msg " + role;
+  var label = role === "bot" ? "Milo" : "You";
+  div.innerHTML = '<div class="who-line">' + label + "</div>" + (isHtml ? html : esc(html));
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return div;
+}
+function speak(text){
+  if(!$("speakToggle").checked || !("speechSynthesis" in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text.replace(/[*#`]/g,"").slice(0, 400));
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function botSay(text){
+  addMsg("bot", text);
+  speak(text);
+}
+function botSayHtml(html, speakText){
+  addMsg("bot", html, true);
+  if(speakText) speak(speakText);
+}
+
+var GREETING = "Namaste Mihir! Main Agent Milo hu — tumhara offline AI dost. 🤖\n\nMain bina internet ke chal sakta hu: sawal-jawab, code likhna, image banana, video banana, hisab-kitab aur translation — Hindi, English, Hinglish, Gujarati sab samajhta hu.\n\nKuch bhi pucho, ya neeche wale button try karo. Offline file chahiye to upar “Download offline app” dabao.";
+function resetChat(){
+  messagesEl.innerHTML = "";
+  addMsg("bot", GREETING);
+}
+resetChat();
+$("clearChatBtn").addEventListener("click", function(){ resetChat(); toast("Chat saaf ho gayi"); });
+
+/* ================= calculator (safe parser, no eval) ================= */
+function tryMath(raw){
+  var s = raw.toLowerCase()
+    .replace(/plus/g,"+").replace(/minus/g,"-").replace(/times|multiplied by/g,"*")
+    .replace(/divided by/g,"/").replace(/×/g,"*").replace(/÷/g,"/")
+    .replace(/,/g,"");
+  var m = s.match(/[-+*/().%\d\s]*\d\s*[-+*/%]\s*[-+*/().%\d\s]*/);
+  if(!m) return null;
+  var expr = m[0].trim();
+  if(!/^[-+*/().%\d\s]+$/.test(expr) || !/\d/.test(expr) || !/[-+*/%]/.test(expr)) return null;
+  var pos = 0;
+  function peek(){ return expr[pos]; }
+  function skip(){ while(expr[pos] === " ") pos++; }
+  function parseExpr(){
+    var v = parseTerm();
+    for(;;){ skip(); if(peek() === "+"){ pos++; v += parseTerm(); }
+      else if(peek() === "-"){ pos++; v -= parseTerm(); } else return v; }
+  }
+  function parseTerm(){
+    var v = parseFactor();
+    for(;;){ skip(); if(peek() === "*"){ pos++; v *= parseFactor(); }
+      else if(peek() === "/"){ pos++; v /= parseFactor(); }
+      else if(peek() === "%"){ pos++; v %= parseFactor(); } else return v; }
+  }
+  function parseFactor(){
+    skip();
+    if(peek() === "-"){ pos++; return -parseFactor(); }
+    if(peek() === "+"){ pos++; return parseFactor(); }
+    if(peek() === "("){ pos++; var v = parseExpr(); skip(); if(peek() === ")") pos++; return v; }
+    var start = pos;
+    while(pos < expr.length && /[\d.]/.test(expr[pos])) pos++;
+    if(start === pos) throw new Error("bad");
+    return parseFloat(expr.slice(start, pos));
+  }
+  try{
+    var val = parseExpr(); skip();
+    if(pos < expr.length || !isFinite(val)) return null;
+    var nice = Math.round(val * 1e10) / 1e10;
+    return {expr: expr.replace(/\s+/g," "), value: nice};
+  }catch(e){ return null; }
+}
+
+/* ================= translation dictionary ================= */
+var DICT = {
+  "hello":{hi:"नमस्ते",gu:"નમસ્તે"}, "thank you":{hi:"धन्यवाद",gu:"આભાર"},
+  "thanks":{hi:"धन्यवाद",gu:"આભાર"}, "good morning":{hi:"सुप्रभात",gu:"સુપ્રભાત"},
+  "good night":{hi:"शुभ रात्रि",gu:"શુભ રાત્રિ"}, "how are you":{hi:"तुम कैसे हो?",gu:"તું કેમ છે?"},
+  "i am fine":{hi:"मैं ठीक हूँ",gu:"હું મજામાં છું"}, "friend":{hi:"दोस्त",gu:"મિત્ર"},
+  "love":{hi:"प्यार",gu:"પ્રેમ"}, "water":{hi:"पानी",gu:"પાણી"}, "food":{hi:"खाना",gu:"ખાવાનું"},
+  "house":{hi:"घर",gu:"ઘર"}, "school":{hi:"स्कूल",gu:"શાળા"}, "book":{hi:"किताब",gu:"પુસ્તક"},
+  "computer":{hi:"कंप्यूटर",gu:"કમ્પ્યુટર"}, "money":{hi:"पैसा",gu:"પૈસા"}, "work":{hi:"काम",gu:"કામ"},
+  "yes":{hi:"हाँ",gu:"હા"}, "no":{hi:"नहीं",gu:"ના"}, "please":{hi:"कृपया",gu:"મહેરબાની કરીને"},
+  "sorry":{hi:"माफ़ करना",gu:"માફ કરજો"}, "welcome":{hi:"स्वागत है",gu:"સ્વાગત છે"},
+  "happy birthday":{hi:"जन्मदिन मुबारक",gu:"જન્મદિવસની શુભેચ્છા"},
+  "congratulations":{hi:"बधाई हो",gu:"અભિનંદન"}, "good luck":{hi:"शुभकामनाएँ",gu:"શુભેચ્છાઓ"},
+  "see you later":{hi:"फिर मिलेंगे",gu:"ફરી મળીશું"}, "what is your name":{hi:"तुम्हारा नाम क्या है?",gu:"તારું નામ શું છે?"}
+};
+
+/* ================= knowledge base ================= */
+var TOPICS = [
+  {keys:["machine learning","ml kya","ml "], en:"Machine Learning (ML) means teaching a computer to learn patterns from data instead of writing every rule by hand.\n\n• Data do → model pattern seekhta hai → naye data par prediction deta hai.\n• Example: spam email pehchanna, photo me billi/kutta batana, price predict karna.\n• Teen type: Supervised (label wala data), Unsupervised (bina label, group banana), Reinforcement (trial-error se seekhna).\n• Shuruaat: Python + scikit-learn. Pehle ek chhota dataset lo, model train karo, accuracy check karo.",
+   hi:"मशीन लर्निंग (ML) मतलब कंप्यूटर को हर नियम हाथ से लिखने की जगह डेटा से पैटर्न सीखना सिखाना।\n\n• डेटा दो → मॉडल पैटर्न सीखता है → नए डेटा पर prediction देता है।\n• उदाहरण: spam email पहचानना, फोटो में बिल्ली/कुत्ता बताना।\n• तीन प्रकार: Supervised, Unsupervised, Reinforcement।\n• शुरुआत: Python + scikit-learn से करो।",
+   gu:"મશીન લર્નિંગ (ML) એટલે કમ્પ્યુટરને દરેક નિયમ હાથે લખવાને બદલે ડેટામાંથી પેટર્ન શીખવવું.\n\n• ડેટા આપો → મોડેલ પેટર્ન શીખે → નવા ડેટા પર prediction આપે.\n• ઉદાહરણ: spam email ઓળખવો, ફોટામાં બિલાડી/કૂતરો કહેવો.\n• શરૂઆત: Python + scikit-learn થી કરો."},
+  {keys:["artificial intelligence","ai kya","what is ai"," ai "], en:"AI (Artificial Intelligence) is software that can do tasks that normally need human intelligence — samajhna, seekhna, jawab dena, image pehchanna.\n\n• ML is AI ka ek hissa hai; Deep Learning usse aage hai (bade neural networks).\n• LLM (jaise ChatGPT/Muse) text par train hue bade AI model hain.\n• AI seekhna hai to order: Python → maths basics (statistics) → ML → Deep Learning → LLM/projects.",
+   hi:"AI (Artificial Intelligence) वो सॉफ़्टवेयर है जो इंसानी समझ वाले काम कर सके — समझना, सीखना, जवाब देना।\n\n• ML, AI का एक हिस्सा है; Deep Learning उससे आगे है।\n• LLM (जैसे ChatGPT/Muse) टेक्स्ट पर ट्रेन हुए बड़े AI मॉडल हैं।\n• क्रम: Python → statistics → ML → Deep Learning → projects।",
+   gu:"AI (Artificial Intelligence) એટલે માણસ જેવી સમજ માંગતા કામ કરી શકે એવું સોફ્ટવેર — સમજવું, શીખવું, જવાબ આપવો.\n\n• ML એ AI નો એક ભાગ છે; Deep Learning એનાથી આગળ છે.\n• LLM (ChatGPT/Muse જેવા) ટેક્સ્ટ પર ટ્રેન થયેલા મોટા AI મોડેલ છે.\n• ક્રમ: Python → statistics → ML → Deep Learning → projects."},
+  {keys:["llm","large language"], en:"LLM = Large Language Model. Ye arabon shabdon par train hua AI hai jo text samajhta aur likhta hai — sawal-jawab, code, summary sab.\n\n• Andar Transformer architecture hota hai; ye agla shabd predict karke poora jawab banata hai.\n• Prompt achha = jawab achha. Saaf instruction, example aur format batao.\n• RAG technique se LLM ko apne documents se jawab dena sikhaya jata hai — interview me ye topic bahut pucha jata hai.",
+   hi:"LLM = Large Language Model. यह अरबों शब्दों पर ट्रेन हुआ AI है जो टेक्स्ट समझता और लिखता है।\n\n• अंदर Transformer architecture होता है; यह अगला शब्द predict करके जवाब बनाता है।\n• अच्छा prompt = अच्छा जवाब।\n• RAG तकनीक से LLM को अपने documents से जवाब देना सिखाया जाता है।",
+   gu:"LLM = Large Language Model. આ અબજો શબ્દો પર ટ્રેન થયેલું AI છે જે ટેક્સ્ટ સમજે અને લખે છે.\n\n• અંદર Transformer architecture હોય છે.\n• સારો prompt = સારો જવાબ.\n• RAG થી LLM ને પોતાના documents માંથી જવાબ આપતા શીખવાય છે."},
+  {keys:["python"], en:"Python duniya ki sabse asaan aur powerful language hai — AI/ML, web, automation sab me chalti hai.\n\nShuruaat ka roadmap:\n1. Variables, if-else, loops, functions\n2. List, dictionary, string\n3. File handling + error handling\n4. Phir apne field ki library: ML ke liye scikit-learn/pandas, web ke liye Flask/FastAPI\n\nChaho to main abhi Python ka code bana du — bolo “Python me calculator ka code do”.",
+   hi:"Python दुनिया की सबसे आसान और powerful language है — AI/ML, web, automation सब में चलती है।\n\nरोडमैप: variables → loops → functions → list/dictionary → file handling → फिर ML के लिए scikit-learn/pandas।\n\nचाहो तो मैं अभी Python कोड बना दूँ — बोलो “Python me calculator ka code do”।",
+   gu:"Python દુનિયાની સૌથી સરળ અને powerful language છે — AI/ML, web, automation બધામાં ચાલે છે.\n\nરોડમેપ: variables → loops → functions → list/dictionary → file handling → ML માટે scikit-learn/pandas.\n\nજોઈએ તો હું હમણાં Python કોડ બનાવી આપું."},
+  {keys:["javascript"," js "], en:"JavaScript web ki language hai — website ko interactive banati hai, aur Node.js se server par bhi chalti hai.\n\nSeekhne ka order: variables → functions → DOM (page badalna) → events (click) → fetch/API → phir React.\n\nTry karo: “JavaScript to-do app ka code do” — main ready code dunga.",
+   hi:"JavaScript वेब की language है — website को interactive बनाती है, Node.js से server पर भी चलती है।\n\nक्रम: variables → functions → DOM → events → fetch/API → React।",
+   gu:"JavaScript વેબની language છે — website ને interactive બનાવે છે, Node.js થી server પર પણ ચાલે છે.\n\nક્રમ: variables → functions → DOM → events → fetch/API → React."},
+  {keys:["html","css","website","web development"], en:"Website teen cheezon se banti hai:\n• HTML — page ka structure (heading, button, photo)\n• CSS — design (rang, size, layout)\n• JavaScript — harkat (click par kya ho)\n\nMain tumhare liye poora page bana sakta hu — bolo “HTML login page banao” ya “portfolio website ka code do”, phir file download karke browser me kholo.",
+   hi:"Website तीन चीज़ों से बनती है:\n• HTML — structure\n• CSS — design\n• JavaScript — interactivity\n\nमैं पूरा page बना सकता हूँ — बोलो “HTML login page banao”।",
+   gu:"Website ત્રણ વસ્તુથી બને છે:\n• HTML — structure\n• CSS — design\n• JavaScript — interactivity\n\nહું આખું page બનાવી શકું — કહો “HTML login page banao”."},
+  {keys:["api"], en:"API = do software ke beech baat karne ka tareeka. Jaise restaurant me waiter: tum order dete ho (request), kitchen khana banata hai (server), waiter laata hai (response).\n\n• REST API me GET (data lo), POST (data bhejo), PUT (badlo), DELETE (hatao) hota hai.\n• Data aam taur par JSON format me aata hai.\n• Code chahiye to bolo: “JavaScript API fetch ka code do”.",
+   hi:"API = दो software के बीच बात करने का तरीका, जैसे restaurant में waiter — तुम order देते हो (request), kitchen बनाता है (server), waiter लाता है (response)।\n\n• GET = data लो, POST = भेजो, PUT = बदलो, DELETE = हटाओ।\n• Data JSON format में आता है।",
+   gu:"API = બે software વચ્ચે વાત કરવાની રીત, જેમ restaurant માં waiter — તમે order આપો (request), kitchen બનાવે (server), waiter લાવે (response).\n\n• GET = data લો, POST = મોકલો, PUT = બદલો, DELETE = કાઢો."},
+  {keys:["git","github"], en:"Git code ka time-machine hai — har change save (commit) hota hai, galti ho to wapas ja sakte ho. GitHub usi code ko online rakhne ki jagah hai, portfolio ke liye best.\n\nRoz ke commands:\n• git add .  → changes taiyaar karo\n• git commit -m \"message\"  → save karo\n• git push  → GitHub par bhejo\n• git pull  → latest code lao\n\nHar project ka README achha likho — recruiter sabse pehle wahi padhta hai.",
+   hi:"Git कोड का time-machine है — हर change save (commit) होता है। GitHub कोड को online रखने की जगह है।\n\n• git add . → तैयार करो\n• git commit -m \"message\" → save करो\n• git push → GitHub पर भेजो\n• git pull → latest कोड लाओ",
+   gu:"Git કોડનું time-machine છે — દરેક change save (commit) થાય છે. GitHub કોડ online રાખવાની જગ્યા છે.\n\n• git add . → તૈયાર કરો\n• git commit -m \"message\" → save કરો\n• git push → GitHub પર મોકલો"},
+  {keys:["sql","database"], en:"SQL database se data nikalne ki language hai.\n\n• SELECT * FROM users; — saara data\n• SELECT name FROM users WHERE age > 18; — shart ke saath\n• INSERT INTO users (name) VALUES ('Mihir'); — naya data\n• UPDATE / DELETE — badlo / hatao\n• JOIN — do table jodo\n\nInterview me JOIN aur GROUP BY pakka puchte hain — inpar practice karo.",
+   hi:"SQL database से data निकालने की language है।\n\n• SELECT * FROM users;\n• SELECT name FROM users WHERE age > 18;\n• INSERT, UPDATE, DELETE\n• JOIN — दो table जोड़ो\n\nInterview में JOIN और GROUP BY ज़रूर पूछते हैं।",
+   gu:"SQL database માંથી data કાઢવાની language છે.\n\n• SELECT * FROM users;\n• SELECT name FROM users WHERE age > 18;\n• INSERT, UPDATE, DELETE, JOIN"},
+  {keys:["resume","cv "], en:"Strong resume ke rules:\n1. Ek page, saaf design — naam, email, GitHub, LinkedIn upar.\n2. Skills sirf wahi jo sach me aati hain — interview me wahi puchenge.\n3. Har project: kya banaya + kaunsi tech + result (number me ho to best, jaise “accuracy 95%”).\n4. Education aur CGPA ek line me.\n5. PDF bhejo, file ka naam: TumharaNaam_Resume.pdf\n\nProject section sabse zyada weight rakhta hai fresher ke liye — 3-4 solid project rakho.",
+   hi:"मज़बूत resume के नियम:\n1. एक page, साफ़ design।\n2. Skills सिर्फ़ वही जो सच में आती हैं।\n3. हर project: क्या बनाया + tech + result (number में)।\n4. PDF भेजो: TumharaNaam_Resume.pdf",
+   gu:"મજબૂત resume ના નિયમો:\n1. એક page, સાફ design.\n2. Skills ફક્ત એ જ જે ખરેખર આવડે છે.\n3. દરેક project: શું બનાવ્યું + tech + result (number માં).\n4. PDF મોકલો."},
+  {keys:["interview"], en:"Interview jeetne ka formula:\n1. Apne har project ko 2 minute me samjhana seekho — problem, solution, tech, result.\n2. Basics pakke karo: Python, ML concepts, SQL, Git.\n3. “Mujhe nahi pata, lekin main aise seekhunga…” — ye imandaari jhooth se behtar hai.\n4. Company ke baare me 10 minute padh kar jao.\n5. Aakhir me ek achha sawal pucho — “Team me fresher ko mentor milta hai?”\n\nChaho to main mock sawal puchu? Bolo “interview ke sawal pucho”.",
+   hi:"Interview जीतने का formula:\n1. हर project 2 minute में समझाना सीखो।\n2. Basics पक्के करो: Python, ML, SQL, Git।\n3. न पता हो तो ईमानदारी से बोलो।\n4. Company के बारे में पढ़कर जाओ।",
+   gu:"Interview જીતવાનું formula:\n1. દરેક project 2 minute માં સમજાવતા શીખો.\n2. Basics પાકા કરો: Python, ML, SQL, Git.\n3. ન ખબર હોય તો પ્રામાણિકતાથી કહો."},
+  {keys:["project idea","project ideas","project banao","naya project"], en:"Fresher ke liye strong project ideas (AI/ML):\n1. Resume Analyzer — resume upload karo, skills match + score do.\n2. Chat with PDF (RAG) — document se sawal-jawab.\n3. Invoice/Bill Extractor — photo se data nikalo.\n4. Sentiment Dashboard — reviews ka mood graph.\n5. Voice Assistant — bolke kaam karwao.\n\nRule: ek project poora + README + live demo, paanch aadhe project se behtar hai. Kisi ek ka code chahiye to bolo!",
+   hi:"Fresher के लिए strong project ideas:\n1. Resume Analyzer\n2. Chat with PDF (RAG)\n3. Invoice Extractor\n4. Sentiment Dashboard\n5. Voice Assistant\n\nएक project पूरा + README + demo, पाँच आधे से बेहतर है।",
+   gu:"Fresher માટે strong project ideas:\n1. Resume Analyzer\n2. Chat with PDF (RAG)\n3. Invoice Extractor\n4. Sentiment Dashboard\n5. Voice Assistant"},
+  {keys:["job","naukri","career"], en:"Job paane ka plan:\n1. Resume ek page ka, projects upar.\n2. GitHub par 3-4 solid project + achha README.\n3. Roz 5-10 jagah apply karo — company ki career page + email dono.\n4. Har application ke baad us company ke baare me note banao.\n5. Interview se pehle apne projects bol-bol kar practice karo.\n\nConsistency hi game hai — roz thoda, bina ruke.",
+   hi:"Job पाने का plan:\n1. एक page का resume, projects ऊपर।\n2. GitHub पर 3-4 solid project।\n3. रोज़ 5-10 जगह apply करो।\n4. Projects बोल-बोलकर practice करो।",
+   gu:"Job મેળવવાનો plan:\n1. એક page નું resume, projects ઉપર.\n2. GitHub પર 3-4 solid project.\n3. રોજ 5-10 જગ્યાએ apply કરો."},
+  {keys:["portfolio"], en:"Portfolio website me ye hona chahiye:\n• Naam + ek line me tum kya karte ho\n• 3-6 best projects, har ek ke saath live demo + GitHub link\n• Skills, resume download button, contact email\n\nMain tumhare liye basic portfolio page ka code bana sakta hu — bolo “portfolio website ka code do”.",
+   hi:"Portfolio में होना चाहिए: नाम + एक line intro, 3-6 best projects (live demo + GitHub link), skills, resume button, contact।\n\nबोलो “portfolio website ka code do” — मैं code बना दूँगा।",
+   gu:"Portfolio માં હોવું જોઈએ: નામ + એક line intro, 3-6 best projects, skills, resume button, contact."},
+  {keys:["react"], en:"React JavaScript ki library hai jisse bade web app chhote-chhote components me bante hain.\n\nCore cheezein: components, props (data bhejna), state (badalne wala data), useEffect (API call jaise kaam).\n\nPehle JavaScript pakki karo, phir React asaan lagega.",
+   hi:"React JavaScript की library है — बड़े web app छोटे components में बनते हैं। Core: components, props, state, useEffect। पहले JavaScript पक्की करो।",
+   gu:"React JavaScript ની library છે — મોટા web app નાના components માં બને છે. પહેલા JavaScript પાકી કરો."},
+  {keys:["english sikho","english seekh","learn english","spoken english"], en:"English seekhne ka asaan tareeka:\n1. Roz 10 naye shabd, sentence bana kar.\n2. Roz 15 minute zor se bol kar padho — muh ki practice zaroori hai.\n3. Phone ki language English kar do.\n4. Galti se daro mat — bolna hi seekhna hai.\n\nMain translation me madad kar sakta hu: bolo “Translate: good morning”.",
+   hi:"English सीखने का तरीका: रोज़ 10 नए शब्द, 15 minute बोलकर पढ़ो, phone की language English करो, गलती से डरो मत।",
+   gu:"English શીખવાની રીત: રોજ 10 નવા શબ્દો, 15 minute બોલીને વાંચો, ભૂલથી ડરો નહીં."}
+];
+
+/* ================= code templates ================= */
+function generateCode(prompt, langPref){
+  var p = " " + prompt.toLowerCase() + " ";
+  var lang = langPref;
+  if(lang === "auto" || !lang){
+    if(/html|css|login page|website|portfolio|web page|landing/.test(p)) lang = "html";
+    else if(/javascript|js |node|react|todo app|to-do app/.test(p) && !/python/.test(p)) lang = "javascript";
+    else lang = "python";
+  }
+  var title = prompt.trim() || "My Program";
+  var code = null, ext = lang === "python" ? "py" : lang === "html" ? "html" : "js";
+
+  if(/calculator|hisab/.test(p)){
+    if(lang === "html"){
+      code = ["<!doctype html>","<html><head><meta charset='utf-8'><title>Calculator</title>",
+      "<style>body{font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#111}",
+      ".calc{background:#222;padding:20px;border-radius:16px;width:260px}",
+      "#screen{width:100%;font-size:28px;text-align:right;padding:10px;border:none;border-radius:10px;margin-bottom:12px;box-sizing:border-box}",
+      ".grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}",
+      "button{padding:16px;font-size:18px;border:none;border-radius:10px;cursor:pointer;background:#333;color:#fff}",
+      "button.op{background:#0f766e}</style>
+<style id="milo-claude-style-chat">
+/* Muse-style clean chat interface for Agent Milo (original Milo branding) */
+:root{--bg:#f7f5f0;--panel:#fffdf9;--panel2:#efeae0;--ink:#1f1e1c;--muted:#6f6a61;--line:#e3ded2;--brand:#0f766e;--user:#e9e5da;--user-ink:#1f1e1c;--bot:#ffffff;--shadow:0 2px 14px rgba(31,30,28,.07)}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--panel:#26241f;--panel2:#302d27;--ink:#f2efe8;--muted:#aaa396;--line:#3a372f;--user:#3a372f;--user-ink:#f2efe8;--bot:#26241f}}
+body{background:var(--bg)}
+header.top{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top-inner{max-width:860px;padding:.55rem 1rem;flex-wrap:nowrap}
+.avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);border:none;box-shadow:var(--shadow)}
+.avatar svg{width:30px;height:30px}
+.who h1{font-size:1.05rem;font-weight:700}
+.status{font-size:.78rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell{max-width:860px;display:block;padding:.6rem 1rem 1rem}
+nav.tabs{position:static;flex-direction:row;overflow-x:auto;gap:.4rem;padding:.2rem 0 .6rem;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{width:auto;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;padding:.45rem .85rem;background:var(--panel);font-size:.9rem}
+nav.tabs button small{display:none}
+nav.tabs button.active{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
+.side-note,footer{display:none}
+section.panel{background:transparent;border:none;box-shadow:none;padding:0;border-radius:0}
+#panel-chat h2,#panel-chat .lede{display:none}
+.chat-tools{justify-content:flex-end;margin:0 0 .3rem;gap:.4rem}
+.chat-tools label{font-size:.8rem;color:var(--muted)}
+.chat-tools select{min-height:2.2rem;padding:.25rem .5rem;border-radius:999px}
+.chat-tools .btn{padding:.35rem .8rem;font-size:.82rem}
+#messages{height:calc(100dvh - 330px);min-height:300px;gap:1rem;padding:1rem .1rem}
+.msg{max-width:82%;padding:.8rem 1.05rem;border-radius:22px;font-size:1rem;line-height:1.6;box-shadow:var(--shadow)}
+.msg.bot{background:var(--bot);border:1px solid var(--line);border-bottom-left-radius:8px;margin-left:46px;position:relative}
+.msg.bot::before{content:"M";position:absolute;left:-46px;bottom:0;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);color:#fff;display:grid;place-items:center;font-weight:800;font-size:.95rem;box-shadow:var(--shadow)}
+.msg.user{background:var(--user);color:var(--user-ink);border:none;border-bottom-right-radius:8px}
+.msg .who-line{display:none}
+.chips{flex-wrap:nowrap;overflow-x:auto;padding:.3rem .1rem .7rem;margin:0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);padding:.55rem 1rem}
+.composer{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:6px;box-shadow:0 8px 30px rgba(31,30,28,.13);align-items:flex-end}
+.composer textarea{border:none;background:transparent;box-shadow:none;padding:.7rem .6rem;font-size:1rem;min-height:44px}
+.composer textarea:focus{outline:none}
+.icon-btn{width:44px;height:44px;border:none;background:transparent}
+.icon-btn.send{background:var(--brand);color:#fff}
+.hint{text-align:center}
+@media(max-width:820px){.shell{padding:.4rem .7rem}.msg{max-width:88%}#messages{height:calc(100dvh - 320px)}.status span:last-child{display:none}}
+</style>
+
+<style id="milo-smooth-animations">
+/* Smooth Claude-style motion for Agent Milo */
+:root{--ease:cubic-bezier(.22,1,.36,1)}
+@keyframes miloMsgIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes miloFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes miloChipIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes miloPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes miloShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.msg{animation:miloMsgIn .45s var(--ease) both;transform-origin:bottom left}
+.msg.user{transform-origin:bottom right}
+.msg.bot::before{animation:miloFadeIn .4s var(--ease) both}
+section.panel.active{animation:miloFadeIn .35s var(--ease) both}
+.chips button{animation:miloChipIn .5s var(--ease) both;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .25s}
+.chips button:nth-child(2){animation-delay:.05s}.chips button:nth-child(3){animation-delay:.1s}
+.chips button:nth-child(4){animation-delay:.15s}.chips button:nth-child(5){animation-delay:.2s}
+.chips button:nth-child(6){animation-delay:.25s}.chips button:nth-child(7){animation-delay:.3s}
+.chips button:nth-child(8){animation-delay:.35s}
+.chips button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(31,30,28,.12)}
+.chips button:active{transform:scale(.96)}
+.composer{transition:box-shadow .35s var(--ease),border-color .35s,transform .35s var(--ease)}
+.composer:focus-within{box-shadow:0 12px 36px rgba(15,118,110,.20);border-color:#14b8a6;transform:translateY(-1px)}
+.icon-btn{transition:transform .25s var(--ease),background .25s}
+.icon-btn:hover{transform:scale(1.08)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.send:hover{transform:scale(1.1) rotate(-6deg)}
+nav.tabs button{transition:all .3s var(--ease)}
+nav.tabs button:active{transform:scale(.96)}
+.avatar{transition:transform .35s var(--ease)}
+.avatar:hover{transform:scale(1.06) rotate(-3deg)}
+.dot{animation:miloPulse 2.2s ease-in-out infinite}
+.btn{transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.btn:hover{transform:translateY(-1px)}
+#messages{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){.msg,.chips button,section.panel.active,.dot{animation:none!important}*{transition:none!important}}
+</style>
+<style>#downloadAppBtn{display:none!important}</style></head><body>",
+      "<div class='calc'><input id='screen' readonly><div class='grid' id='keys'></div></div>",
+      "<script>",
+      "const screen=document.getElementById('screen');",
+      "['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','+','C'].forEach(k=>{",
+      "  const b=document.createElement('button'); b.textContent=k;",
+      "  if('/*-+=C'.includes(k)) b.className='op';",
+      "  b.onclick=()=>{ if(k==='C') screen.value='';",
+      "    else if(k==='='){ const m=screen.value.match(/^(-?[\\d.]+)([+\\-*/])(-?[\\d.]+)$/);",
+      "      if(!m){ screen.value='Error'; } else { const a=+m[1], b2=+m[3];",
+      "        screen.value = m[2]==='+'?a+b2 : m[2]==='-'?a-b2 : m[2]==='*'?a*b2 : (b2===0?'Error':a/b2); } }",
+      "    else screen.value+=k; };",
+      "  document.getElementById('keys').appendChild(b); });",
+      "<\/script></body></html>"].join("\n");
+    } else if(lang === "javascript"){
+      code = ["// Simple Calculator — JavaScript","function calculate(a, op, b) {","  switch (op) {",
+      "    case '+': return a + b;","    case '-': return a - b;","    case '*': return a * b;",
+      "    case '/': return b !== 0 ? a / b : 'Error: zero se divide nahi hota';",
+      "    case '%': return a % b;","    default: return 'Galat operator';","  }","}","",
+      "console.log(calculate(25, '*', 48));  // 1200","console.log(calculate(100, '/', 4));  // 25"].join("\n");
+    } else {
+      code = ["# Simple Calculator — Python","def calculate(a, op, b):","    if op == '+': return a + b",
+      "    if op == '-': return a - b","    if op == '*': return a * b",
+      "    if op == '/': return a / b if b != 0 else 'Error: zero se divide nahi hota'",
+      "    if op == '%': return a % b","    return 'Galat operator'","","",
+      "while True:","    a = float(input('Pehla number: '))",
+      "    op = input('Operator (+ - * / %): ')","    b = float(input('Dusra number: '))",
+      "    print('Jawab:', calculate(a, op, b))",
+      "    if input('Aur? (y/n): ').lower() != 'y': break"].join("\n");
+    }
+  }
+  else if(/todo|to-do|task list/.test(p)){
+    if(lang === "python"){
+      code = ["# To-Do List App — Python","tasks = []","","def show():",
+      "    if not tasks: print('Koi task nahi hai.')",
+      "    for i, t in enumerate(tasks, 1): print(f\"{i}. {t}\")","","while True:",
+      "    print('\\n1) Task add  2) Task dekho  3) Task hatao  4) Band karo')",
+      "    choice = input('Choice: ')",
+      "    if choice == '1': tasks.append(input('Task likho: '))",
+      "    elif choice == '2': show()",
+      "    elif choice == '3':",
+      "        show(); n = int(input('Kaunsa number hataun? '))",
+      "        if 1 <= n <= len(tasks): print('Hataya:', tasks.pop(n - 1))",
+      "    elif choice == '4': break"].join("\n");
+    } else {
+      lang = "html"; ext = "html";
+      code = ["<!doctype html>","<html><head><meta charset='utf-8'><title>To-Do App</title>",
+      "<style>body{font-family:sans-serif;max-width:480px;margin:40px auto;padding:0 16px}",
+      "input{padding:12px;width:70%;border:1px solid #ccc;border-radius:10px}",
+      "button{padding:12px 18px;border:none;border-radius:10px;background:#0f766e;color:#fff;cursor:pointer}",
+      "li{padding:10px;border-bottom:1px solid #eee;display:flex;justify-content:space-between}",
+      "li.done span{text-decoration:line-through;color:#999}</style>
+<style id="milo-claude-style-chat">
+/* Muse-style clean chat interface for Agent Milo (original Milo branding) */
+:root{--bg:#f7f5f0;--panel:#fffdf9;--panel2:#efeae0;--ink:#1f1e1c;--muted:#6f6a61;--line:#e3ded2;--brand:#0f766e;--user:#e9e5da;--user-ink:#1f1e1c;--bot:#ffffff;--shadow:0 2px 14px rgba(31,30,28,.07)}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--panel:#26241f;--panel2:#302d27;--ink:#f2efe8;--muted:#aaa396;--line:#3a372f;--user:#3a372f;--user-ink:#f2efe8;--bot:#26241f}}
+body{background:var(--bg)}
+header.top{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top-inner{max-width:860px;padding:.55rem 1rem;flex-wrap:nowrap}
+.avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);border:none;box-shadow:var(--shadow)}
+.avatar svg{width:30px;height:30px}
+.who h1{font-size:1.05rem;font-weight:700}
+.status{font-size:.78rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell{max-width:860px;display:block;padding:.6rem 1rem 1rem}
+nav.tabs{position:static;flex-direction:row;overflow-x:auto;gap:.4rem;padding:.2rem 0 .6rem;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{width:auto;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;padding:.45rem .85rem;background:var(--panel);font-size:.9rem}
+nav.tabs button small{display:none}
+nav.tabs button.active{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
+.side-note,footer{display:none}
+section.panel{background:transparent;border:none;box-shadow:none;padding:0;border-radius:0}
+#panel-chat h2,#panel-chat .lede{display:none}
+.chat-tools{justify-content:flex-end;margin:0 0 .3rem;gap:.4rem}
+.chat-tools label{font-size:.8rem;color:var(--muted)}
+.chat-tools select{min-height:2.2rem;padding:.25rem .5rem;border-radius:999px}
+.chat-tools .btn{padding:.35rem .8rem;font-size:.82rem}
+#messages{height:calc(100dvh - 330px);min-height:300px;gap:1rem;padding:1rem .1rem}
+.msg{max-width:82%;padding:.8rem 1.05rem;border-radius:22px;font-size:1rem;line-height:1.6;box-shadow:var(--shadow)}
+.msg.bot{background:var(--bot);border:1px solid var(--line);border-bottom-left-radius:8px;margin-left:46px;position:relative}
+.msg.bot::before{content:"M";position:absolute;left:-46px;bottom:0;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);color:#fff;display:grid;place-items:center;font-weight:800;font-size:.95rem;box-shadow:var(--shadow)}
+.msg.user{background:var(--user);color:var(--user-ink);border:none;border-bottom-right-radius:8px}
+.msg .who-line{display:none}
+.chips{flex-wrap:nowrap;overflow-x:auto;padding:.3rem .1rem .7rem;margin:0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);padding:.55rem 1rem}
+.composer{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:6px;box-shadow:0 8px 30px rgba(31,30,28,.13);align-items:flex-end}
+.composer textarea{border:none;background:transparent;box-shadow:none;padding:.7rem .6rem;font-size:1rem;min-height:44px}
+.composer textarea:focus{outline:none}
+.icon-btn{width:44px;height:44px;border:none;background:transparent}
+.icon-btn.send{background:var(--brand);color:#fff}
+.hint{text-align:center}
+@media(max-width:820px){.shell{padding:.4rem .7rem}.msg{max-width:88%}#messages{height:calc(100dvh - 320px)}.status span:last-child{display:none}}
+</style>
+
+<style id="milo-smooth-animations">
+/* Smooth Claude-style motion for Agent Milo */
+:root{--ease:cubic-bezier(.22,1,.36,1)}
+@keyframes miloMsgIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes miloFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes miloChipIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes miloPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes miloShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.msg{animation:miloMsgIn .45s var(--ease) both;transform-origin:bottom left}
+.msg.user{transform-origin:bottom right}
+.msg.bot::before{animation:miloFadeIn .4s var(--ease) both}
+section.panel.active{animation:miloFadeIn .35s var(--ease) both}
+.chips button{animation:miloChipIn .5s var(--ease) both;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .25s}
+.chips button:nth-child(2){animation-delay:.05s}.chips button:nth-child(3){animation-delay:.1s}
+.chips button:nth-child(4){animation-delay:.15s}.chips button:nth-child(5){animation-delay:.2s}
+.chips button:nth-child(6){animation-delay:.25s}.chips button:nth-child(7){animation-delay:.3s}
+.chips button:nth-child(8){animation-delay:.35s}
+.chips button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(31,30,28,.12)}
+.chips button:active{transform:scale(.96)}
+.composer{transition:box-shadow .35s var(--ease),border-color .35s,transform .35s var(--ease)}
+.composer:focus-within{box-shadow:0 12px 36px rgba(15,118,110,.20);border-color:#14b8a6;transform:translateY(-1px)}
+.icon-btn{transition:transform .25s var(--ease),background .25s}
+.icon-btn:hover{transform:scale(1.08)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.send:hover{transform:scale(1.1) rotate(-6deg)}
+nav.tabs button{transition:all .3s var(--ease)}
+nav.tabs button:active{transform:scale(.96)}
+.avatar{transition:transform .35s var(--ease)}
+.avatar:hover{transform:scale(1.06) rotate(-3deg)}
+.dot{animation:miloPulse 2.2s ease-in-out infinite}
+.btn{transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.btn:hover{transform:translateY(-1px)}
+#messages{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){.msg,.chips button,section.panel.active,.dot{animation:none!important}*{transition:none!important}}
+</style>
+<style>#downloadAppBtn{display:none!important}</style></head><body>",
+      "<h1>Meri To-Do List</h1>",
+      "<input id='task' placeholder='Task likho...'> <button onclick='add()'>Add</button>",
+      "<ul id='list'></ul>","<script>",
+      "function add(){ const v=document.getElementById('task').value.trim(); if(!v) return;",
+      "  const li=document.createElement('li');",
+      "  li.innerHTML='<span>'+v+'</span>';",
+      "  const del=document.createElement('button'); del.textContent='✕';",
+      "  del.onclick=()=>li.remove(); li.appendChild(del);",
+      "  li.querySelector('span').onclick=()=>li.classList.toggle('done');",
+      "  document.getElementById('list').appendChild(li);",
+      "  document.getElementById('task').value=''; }",
+      "<\/script></body></html>"].join("\n");
+    }
+  }
+  else if(/login/.test(p)){
+    lang = "html"; ext = "html";
+    code = ["<!doctype html>","<html><head><meta charset='utf-8'><title>Login</title>",
+    "<style>body{font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#f4f1ea}",
+    ".card{background:#fff;padding:32px;border-radius:18px;width:320px;box-shadow:0 10px 30px rgba(0,0,0,.12)}",
+    "input{width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:10px;box-sizing:border-box}",
+    "button{width:100%;padding:13px;border:none;border-radius:10px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer}",
+    "#msg{color:#b91c1c;font-size:14px}</style>
+<style id="milo-claude-style-chat">
+/* Muse-style clean chat interface for Agent Milo (original Milo branding) */
+:root{--bg:#f7f5f0;--panel:#fffdf9;--panel2:#efeae0;--ink:#1f1e1c;--muted:#6f6a61;--line:#e3ded2;--brand:#0f766e;--user:#e9e5da;--user-ink:#1f1e1c;--bot:#ffffff;--shadow:0 2px 14px rgba(31,30,28,.07)}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--panel:#26241f;--panel2:#302d27;--ink:#f2efe8;--muted:#aaa396;--line:#3a372f;--user:#3a372f;--user-ink:#f2efe8;--bot:#26241f}}
+body{background:var(--bg)}
+header.top{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top-inner{max-width:860px;padding:.55rem 1rem;flex-wrap:nowrap}
+.avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);border:none;box-shadow:var(--shadow)}
+.avatar svg{width:30px;height:30px}
+.who h1{font-size:1.05rem;font-weight:700}
+.status{font-size:.78rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell{max-width:860px;display:block;padding:.6rem 1rem 1rem}
+nav.tabs{position:static;flex-direction:row;overflow-x:auto;gap:.4rem;padding:.2rem 0 .6rem;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{width:auto;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;padding:.45rem .85rem;background:var(--panel);font-size:.9rem}
+nav.tabs button small{display:none}
+nav.tabs button.active{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
+.side-note,footer{display:none}
+section.panel{background:transparent;border:none;box-shadow:none;padding:0;border-radius:0}
+#panel-chat h2,#panel-chat .lede{display:none}
+.chat-tools{justify-content:flex-end;margin:0 0 .3rem;gap:.4rem}
+.chat-tools label{font-size:.8rem;color:var(--muted)}
+.chat-tools select{min-height:2.2rem;padding:.25rem .5rem;border-radius:999px}
+.chat-tools .btn{padding:.35rem .8rem;font-size:.82rem}
+#messages{height:calc(100dvh - 330px);min-height:300px;gap:1rem;padding:1rem .1rem}
+.msg{max-width:82%;padding:.8rem 1.05rem;border-radius:22px;font-size:1rem;line-height:1.6;box-shadow:var(--shadow)}
+.msg.bot{background:var(--bot);border:1px solid var(--line);border-bottom-left-radius:8px;margin-left:46px;position:relative}
+.msg.bot::before{content:"M";position:absolute;left:-46px;bottom:0;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);color:#fff;display:grid;place-items:center;font-weight:800;font-size:.95rem;box-shadow:var(--shadow)}
+.msg.user{background:var(--user);color:var(--user-ink);border:none;border-bottom-right-radius:8px}
+.msg .who-line{display:none}
+.chips{flex-wrap:nowrap;overflow-x:auto;padding:.3rem .1rem .7rem;margin:0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);padding:.55rem 1rem}
+.composer{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:6px;box-shadow:0 8px 30px rgba(31,30,28,.13);align-items:flex-end}
+.composer textarea{border:none;background:transparent;box-shadow:none;padding:.7rem .6rem;font-size:1rem;min-height:44px}
+.composer textarea:focus{outline:none}
+.icon-btn{width:44px;height:44px;border:none;background:transparent}
+.icon-btn.send{background:var(--brand);color:#fff}
+.hint{text-align:center}
+@media(max-width:820px){.shell{padding:.4rem .7rem}.msg{max-width:88%}#messages{height:calc(100dvh - 320px)}.status span:last-child{display:none}}
+</style>
+
+<style id="milo-smooth-animations">
+/* Smooth Claude-style motion for Agent Milo */
+:root{--ease:cubic-bezier(.22,1,.36,1)}
+@keyframes miloMsgIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes miloFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes miloChipIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes miloPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes miloShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.msg{animation:miloMsgIn .45s var(--ease) both;transform-origin:bottom left}
+.msg.user{transform-origin:bottom right}
+.msg.bot::before{animation:miloFadeIn .4s var(--ease) both}
+section.panel.active{animation:miloFadeIn .35s var(--ease) both}
+.chips button{animation:miloChipIn .5s var(--ease) both;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .25s}
+.chips button:nth-child(2){animation-delay:.05s}.chips button:nth-child(3){animation-delay:.1s}
+.chips button:nth-child(4){animation-delay:.15s}.chips button:nth-child(5){animation-delay:.2s}
+.chips button:nth-child(6){animation-delay:.25s}.chips button:nth-child(7){animation-delay:.3s}
+.chips button:nth-child(8){animation-delay:.35s}
+.chips button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(31,30,28,.12)}
+.chips button:active{transform:scale(.96)}
+.composer{transition:box-shadow .35s var(--ease),border-color .35s,transform .35s var(--ease)}
+.composer:focus-within{box-shadow:0 12px 36px rgba(15,118,110,.20);border-color:#14b8a6;transform:translateY(-1px)}
+.icon-btn{transition:transform .25s var(--ease),background .25s}
+.icon-btn:hover{transform:scale(1.08)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.send:hover{transform:scale(1.1) rotate(-6deg)}
+nav.tabs button{transition:all .3s var(--ease)}
+nav.tabs button:active{transform:scale(.96)}
+.avatar{transition:transform .35s var(--ease)}
+.avatar:hover{transform:scale(1.06) rotate(-3deg)}
+.dot{animation:miloPulse 2.2s ease-in-out infinite}
+.btn{transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.btn:hover{transform:translateY(-1px)}
+#messages{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){.msg,.chips button,section.panel.active,.dot{animation:none!important}*{transition:none!important}}
+</style>
+<style>#downloadAppBtn{display:none!important}</style></head><body>",
+    "<form class='card' onsubmit='return login(event)'>","  <h2>Welcome back</h2>",
+    "  <input id='email' type='email' placeholder='Email' required>",
+    "  <input id='pass' type='password' placeholder='Password' required>",
+    "  <p id='msg'></p>","  <button>Login</button>","</form>","<script>",
+    "function login(e){ e.preventDefault();",
+    "  const email=document.getElementById('email').value;",
+    "  const pass=document.getElementById('pass').value;",
+    "  if(pass.length < 6){ document.getElementById('msg').textContent='Password kam se kam 6 character ka ho.'; return false; }",
+    "  const msg=document.getElementById('msg'); msg.style.color='#0f766e';",
+    "  msg.textContent='Login ho gaya: ' + email; return false; }",
+    "<\/script></body></html>"].join("\n");
+  }
+  else if(/fibonacci/.test(p)){
+    code = lang === "javascript"
+      ? ["// Fibonacci Series — JavaScript","function fibonacci(n) {","  const series = [0, 1];",
+         "  for (let i = 2; i < n; i++) series.push(series[i-1] + series[i-2]);",
+         "  return series.slice(0, n);","}","","console.log(fibonacci(10));",
+         "// [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]"].join("\n")
+      : ["# Fibonacci Series — Python","def fibonacci(n):","    a, b = 0, 1","    series = []",
+         "    for _ in range(n):","        series.append(a)","        a, b = b, a + b",
+         "    return series","","print(fibonacci(10))","# [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]"].join("\n");
+    if(lang === "html"){ lang = "python"; ext = "py"; }
+  }
+  else if(/prime/.test(p)){
+    code = ["# Prime Number Check — Python","def is_prime(n):","    if n < 2: return False",
+    "    for i in range(2, int(n ** 0.5) + 1):","        if n % i == 0: return False",
+    "    return True","","for num in range(2, 51):","    if is_prime(num): print(num, end=' ')"].join("\n");
+    lang = "python"; ext = "py";
+  }
+  else if(/palindrome/.test(p)){
+    code = ["# Palindrome Check — Python","def is_palindrome(text):",
+    "    clean = ''.join(c.lower() for c in text if c.isalnum())",
+    "    return clean == clean[::-1]","","print(is_palindrome('madam'))   # True",
+    "print(is_palindrome('hello'))   # False"].join("\n");
+    lang = "python"; ext = "py";
+  }
+  else if(/api|fetch/.test(p)){
+    code = ["// API se data lana — JavaScript (fetch)","async function getUsers() {",
+    "  try {","    const res = await fetch('https://jsonplaceholder.typicode.com/users');",
+    "    if (!res.ok) throw new Error('HTTP ' + res.status);",
+    "    const users = await res.json();",
+    "    users.forEach(u => console.log(u.id, u.name, u.email));",
+    "  } catch (err) {","    console.error('Galti:', err.message);","  }","}","","getUsers();"].join("\n");
+    lang = "javascript"; ext = "js";
+  }
+  else if(/chatbot|chat bot|assistant/.test(p)){
+    code = ["# Chhota Chatbot — Python","replies = {",
+    "    'hello': 'Namaste! Kaise madad karu?',","    'hi': 'Hello dost!',",
+    "    'tum kaun ho': 'Main ek chhota Python chatbot hu.',",
+    "    'bye': 'Alvida! Phir milenge.',","}","","print('Chatbot taiyaar hai. Band karne ke liye bye likho.')",
+    "while True:","    msg = input('Tum: ').lower().strip()",
+    "    print('Bot:', replies.get(msg, 'Samajh nahi aaya, kuch aur pucho.'))",
+    "    if msg == 'bye': break"].join("\n");
+    lang = "python"; ext = "py";
+  }
+  else if(/portfolio|website|landing/.test(p)){
+    lang = "html"; ext = "html";
+    code = ["<!doctype html>","<html><head><meta charset='utf-8'><title>Mihir Gojiya — AI/ML Developer</title>",
+    "<style>body{font-family:sans-serif;margin:0;background:#10151d;color:#eef2f7}",
+    "header{padding:60px 20px;text-align:center}h1{font-size:42px;margin:0}",
+    ".tag{color:#2dd4bf;font-weight:700}section{max-width:820px;margin:0 auto;padding:20px}",
+    ".card{background:#18202c;border-radius:16px;padding:20px;margin:14px 0}",
+    "a{color:#fbbf24}</style>
+<style id="milo-claude-style-chat">
+/* Muse-style clean chat interface for Agent Milo (original Milo branding) */
+:root{--bg:#f7f5f0;--panel:#fffdf9;--panel2:#efeae0;--ink:#1f1e1c;--muted:#6f6a61;--line:#e3ded2;--brand:#0f766e;--user:#e9e5da;--user-ink:#1f1e1c;--bot:#ffffff;--shadow:0 2px 14px rgba(31,30,28,.07)}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--panel:#26241f;--panel2:#302d27;--ink:#f2efe8;--muted:#aaa396;--line:#3a372f;--user:#3a372f;--user-ink:#f2efe8;--bot:#26241f}}
+body{background:var(--bg)}
+header.top{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top-inner{max-width:860px;padding:.55rem 1rem;flex-wrap:nowrap}
+.avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);border:none;box-shadow:var(--shadow)}
+.avatar svg{width:30px;height:30px}
+.who h1{font-size:1.05rem;font-weight:700}
+.status{font-size:.78rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell{max-width:860px;display:block;padding:.6rem 1rem 1rem}
+nav.tabs{position:static;flex-direction:row;overflow-x:auto;gap:.4rem;padding:.2rem 0 .6rem;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{width:auto;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;padding:.45rem .85rem;background:var(--panel);font-size:.9rem}
+nav.tabs button small{display:none}
+nav.tabs button.active{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
+.side-note,footer{display:none}
+section.panel{background:transparent;border:none;box-shadow:none;padding:0;border-radius:0}
+#panel-chat h2,#panel-chat .lede{display:none}
+.chat-tools{justify-content:flex-end;margin:0 0 .3rem;gap:.4rem}
+.chat-tools label{font-size:.8rem;color:var(--muted)}
+.chat-tools select{min-height:2.2rem;padding:.25rem .5rem;border-radius:999px}
+.chat-tools .btn{padding:.35rem .8rem;font-size:.82rem}
+#messages{height:calc(100dvh - 330px);min-height:300px;gap:1rem;padding:1rem .1rem}
+.msg{max-width:82%;padding:.8rem 1.05rem;border-radius:22px;font-size:1rem;line-height:1.6;box-shadow:var(--shadow)}
+.msg.bot{background:var(--bot);border:1px solid var(--line);border-bottom-left-radius:8px;margin-left:46px;position:relative}
+.msg.bot::before{content:"M";position:absolute;left:-46px;bottom:0;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);color:#fff;display:grid;place-items:center;font-weight:800;font-size:.95rem;box-shadow:var(--shadow)}
+.msg.user{background:var(--user);color:var(--user-ink);border:none;border-bottom-right-radius:8px}
+.msg .who-line{display:none}
+.chips{flex-wrap:nowrap;overflow-x:auto;padding:.3rem .1rem .7rem;margin:0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);padding:.55rem 1rem}
+.composer{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:6px;box-shadow:0 8px 30px rgba(31,30,28,.13);align-items:flex-end}
+.composer textarea{border:none;background:transparent;box-shadow:none;padding:.7rem .6rem;font-size:1rem;min-height:44px}
+.composer textarea:focus{outline:none}
+.icon-btn{width:44px;height:44px;border:none;background:transparent}
+.icon-btn.send{background:var(--brand);color:#fff}
+.hint{text-align:center}
+@media(max-width:820px){.shell{padding:.4rem .7rem}.msg{max-width:88%}#messages{height:calc(100dvh - 320px)}.status span:last-child{display:none}}
+</style>
+
+<style id="milo-smooth-animations">
+/* Smooth Claude-style motion for Agent Milo */
+:root{--ease:cubic-bezier(.22,1,.36,1)}
+@keyframes miloMsgIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes miloFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes miloChipIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes miloPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes miloShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.msg{animation:miloMsgIn .45s var(--ease) both;transform-origin:bottom left}
+.msg.user{transform-origin:bottom right}
+.msg.bot::before{animation:miloFadeIn .4s var(--ease) both}
+section.panel.active{animation:miloFadeIn .35s var(--ease) both}
+.chips button{animation:miloChipIn .5s var(--ease) both;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .25s}
+.chips button:nth-child(2){animation-delay:.05s}.chips button:nth-child(3){animation-delay:.1s}
+.chips button:nth-child(4){animation-delay:.15s}.chips button:nth-child(5){animation-delay:.2s}
+.chips button:nth-child(6){animation-delay:.25s}.chips button:nth-child(7){animation-delay:.3s}
+.chips button:nth-child(8){animation-delay:.35s}
+.chips button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(31,30,28,.12)}
+.chips button:active{transform:scale(.96)}
+.composer{transition:box-shadow .35s var(--ease),border-color .35s,transform .35s var(--ease)}
+.composer:focus-within{box-shadow:0 12px 36px rgba(15,118,110,.20);border-color:#14b8a6;transform:translateY(-1px)}
+.icon-btn{transition:transform .25s var(--ease),background .25s}
+.icon-btn:hover{transform:scale(1.08)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.send:hover{transform:scale(1.1) rotate(-6deg)}
+nav.tabs button{transition:all .3s var(--ease)}
+nav.tabs button:active{transform:scale(.96)}
+.avatar{transition:transform .35s var(--ease)}
+.avatar:hover{transform:scale(1.06) rotate(-3deg)}
+.dot{animation:miloPulse 2.2s ease-in-out infinite}
+.btn{transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.btn:hover{transform:translateY(-1px)}
+#messages{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){.msg,.chips button,section.panel.active,.dot{animation:none!important}*{transition:none!important}}
+</style>
+<style>#downloadAppBtn{display:none!important}</style></head><body>","<header>","  <h1>Mihir Gojiya</h1>",
+    "  <p class='tag'>AI / ML Developer</p>",
+    "  <p>Main AI projects banata hu — LLM apps, ML models aur smart tools.</p>","</header>",
+    "<section><h2>Projects</h2>",
+    "  <div class='card'><h3>Agent Milo</h3><p>Offline AI assistant — chat, code, image, video.</p></div>",
+    "  <div class='card'><h3>Project 2</h3><p>Yahan apna project likho + GitHub link do.</p></div>",
+    "</section>","<section><h2>Contact</h2>",
+    "  <p>Email: <a href='mailto:mihir.gojiya295@gmail.com'>mihir.gojiya295@gmail.com</a></p>",
+    "</section></body></html>"].join("\n");
+  }
+  else if(/sort/.test(p)){
+    code = ["# Bubble Sort — Python","def bubble_sort(arr):","    n = len(arr)",
+    "    for i in range(n):","        for j in range(0, n - i - 1):",
+    "            if arr[j] > arr[j + 1]:","                arr[j], arr[j + 1] = arr[j + 1], arr[j]",
+    "    return arr","","print(bubble_sort([64, 34, 25, 12, 22, 11, 90]))"].join("\n");
+    lang = "python"; ext = "py";
+  }
+  else {
+    if(lang === "javascript"){
+      code = ["// " + title + " — JavaScript","// Milo ne ye starter banaya hai. Apni logic yahan likho.","",
+      "function main() {","  console.log('Namaste! " + title.replace(/'/g,"") + " shuru ho raha hai.');",
+      "  // TODO: apna code yahan add karo","}","","main();"].join("\n");
+    } else if(lang === "html"){
+      code = ["<!doctype html>","<html><head><meta charset='utf-8'><title>" + esc(title) + "</title>",
+      "<style>body{font-family:sans-serif;max-width:720px;margin:40px auto;padding:0 16px}</style>
+<style id="milo-claude-style-chat">
+/* Muse-style clean chat interface for Agent Milo (original Milo branding) */
+:root{--bg:#f7f5f0;--panel:#fffdf9;--panel2:#efeae0;--ink:#1f1e1c;--muted:#6f6a61;--line:#e3ded2;--brand:#0f766e;--user:#e9e5da;--user-ink:#1f1e1c;--bot:#ffffff;--shadow:0 2px 14px rgba(31,30,28,.07)}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--panel:#26241f;--panel2:#302d27;--ink:#f2efe8;--muted:#aaa396;--line:#3a372f;--user:#3a372f;--user-ink:#f2efe8;--bot:#26241f}}
+body{background:var(--bg)}
+header.top{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top-inner{max-width:860px;padding:.55rem 1rem;flex-wrap:nowrap}
+.avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);border:none;box-shadow:var(--shadow)}
+.avatar svg{width:30px;height:30px}
+.who h1{font-size:1.05rem;font-weight:700}
+.status{font-size:.78rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell{max-width:860px;display:block;padding:.6rem 1rem 1rem}
+nav.tabs{position:static;flex-direction:row;overflow-x:auto;gap:.4rem;padding:.2rem 0 .6rem;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{width:auto;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;padding:.45rem .85rem;background:var(--panel);font-size:.9rem}
+nav.tabs button small{display:none}
+nav.tabs button.active{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
+.side-note,footer{display:none}
+section.panel{background:transparent;border:none;box-shadow:none;padding:0;border-radius:0}
+#panel-chat h2,#panel-chat .lede{display:none}
+.chat-tools{justify-content:flex-end;margin:0 0 .3rem;gap:.4rem}
+.chat-tools label{font-size:.8rem;color:var(--muted)}
+.chat-tools select{min-height:2.2rem;padding:.25rem .5rem;border-radius:999px}
+.chat-tools .btn{padding:.35rem .8rem;font-size:.82rem}
+#messages{height:calc(100dvh - 330px);min-height:300px;gap:1rem;padding:1rem .1rem}
+.msg{max-width:82%;padding:.8rem 1.05rem;border-radius:22px;font-size:1rem;line-height:1.6;box-shadow:var(--shadow)}
+.msg.bot{background:var(--bot);border:1px solid var(--line);border-bottom-left-radius:8px;margin-left:46px;position:relative}
+.msg.bot::before{content:"M";position:absolute;left:-46px;bottom:0;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#14b8a6,#0f766e);color:#fff;display:grid;place-items:center;font-weight:800;font-size:.95rem;box-shadow:var(--shadow)}
+.msg.user{background:var(--user);color:var(--user-ink);border:none;border-bottom-right-radius:8px}
+.msg .who-line{display:none}
+.chips{flex-wrap:nowrap;overflow-x:auto;padding:.3rem .1rem .7rem;margin:0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);padding:.55rem 1rem}
+.composer{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:6px;box-shadow:0 8px 30px rgba(31,30,28,.13);align-items:flex-end}
+.composer textarea{border:none;background:transparent;box-shadow:none;padding:.7rem .6rem;font-size:1rem;min-height:44px}
+.composer textarea:focus{outline:none}
+.icon-btn{width:44px;height:44px;border:none;background:transparent}
+.icon-btn.send{background:var(--brand);color:#fff}
+.hint{text-align:center}
+@media(max-width:820px){.shell{padding:.4rem .7rem}.msg{max-width:88%}#messages{height:calc(100dvh - 320px)}.status span:last-child{display:none}}
+</style>
+
+<style id="milo-smooth-animations">
+/* Smooth Claude-style motion for Agent Milo */
+:root{--ease:cubic-bezier(.22,1,.36,1)}
+@keyframes miloMsgIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes miloFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes miloChipIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes miloPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes miloShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.msg{animation:miloMsgIn .45s var(--ease) both;transform-origin:bottom left}
+.msg.user{transform-origin:bottom right}
+.msg.bot::before{animation:miloFadeIn .4s var(--ease) both}
+section.panel.active{animation:miloFadeIn .35s var(--ease) both}
+.chips button{animation:miloChipIn .5s var(--ease) both;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .25s}
+.chips button:nth-child(2){animation-delay:.05s}.chips button:nth-child(3){animation-delay:.1s}
+.chips button:nth-child(4){animation-delay:.15s}.chips button:nth-child(5){animation-delay:.2s}
+.chips button:nth-child(6){animation-delay:.25s}.chips button:nth-child(7){animation-delay:.3s}
+.chips button:nth-child(8){animation-delay:.35s}
+.chips button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(31,30,28,.12)}
+.chips button:active{transform:scale(.96)}
+.composer{transition:box-shadow .35s var(--ease),border-color .35s,transform .35s var(--ease)}
+.composer:focus-within{box-shadow:0 12px 36px rgba(15,118,110,.20);border-color:#14b8a6;transform:translateY(-1px)}
+.icon-btn{transition:transform .25s var(--ease),background .25s}
+.icon-btn:hover{transform:scale(1.08)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.send:hover{transform:scale(1.1) rotate(-6deg)}
+nav.tabs button{transition:all .3s var(--ease)}
+nav.tabs button:active{transform:scale(.96)}
+.avatar{transition:transform .35s var(--ease)}
+.avatar:hover{transform:scale(1.06) rotate(-3deg)}
+.dot{animation:miloPulse 2.2s ease-in-out infinite}
+.btn{transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.btn:hover{transform:translateY(-1px)}
+#messages{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){.msg,.chips button,section.panel.active,.dot{animation:none!important}*{transition:none!important}}
+</style>
+<style>#downloadAppBtn{display:none!important}</style></head><body>",
+      "<h1>" + esc(title) + "</h1>","<p>Yahan apna content likho.</p>",
+      "<button onclick=\"this.textContent='Namaste!'\">Click karo</button>","</body></html>"].join("\n");
+    } else {
+      code = ["# " + title + " — Python","# Milo ne ye starter banaya hai. Apni logic yahan likho.","",
+      "def main():","    print('Namaste! " + title.replace(/'/g,"") + " shuru ho raha hai.')",
+      "    # TODO: apna code yahan add karo","","","if __name__ == '__main__':","    main()"].join("\n");
+    }
+  }
+  return {lang: lang, ext: ext, code: code, title: title};
+}
+
+/* code tab wiring */
+var lastCode = null;
+function runCodeGen(prompt){
+  var res = generateCode(prompt, $("codeLang").value);
+  lastCode = res;
+  $("codeOut").textContent = res.code;
+  return res;
+}
+$("genCodeBtn").addEventListener("click", function(){
+  var v = $("codePrompt").value.trim();
+  if(!v){ toast("Pehle likho kya banana hai"); $("codePrompt").focus(); return; }
+  runCodeGen(v); toast("Code taiyaar hai ✓");
+});
+$("codePrompt").addEventListener("keydown", function(e){ if(e.key === "Enter") $("genCodeBtn").click(); });
+document.querySelectorAll("#codeChips button").forEach(function(b){
+  b.addEventListener("click", function(){ $("codePrompt").value = b.textContent; runCodeGen(b.textContent); });
+});
+function copyText(text, okMsg){
+  function done(){ toast(okMsg || "Copy ho gaya ✓"); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }catch(e){ toast("Copy nahi hua — manually select karo"); }
+    ta.remove();
+  }
+}
+$("copyCodeBtn").addEventListener("click", function(){
+  if(!lastCode){ toast("Pehle code banao"); return; }
+  copyText(lastCode.code, "Code copy ho gaya ✓");
+});
+function downloadBlob(blob, name){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+$("dlCodeBtn").addEventListener("click", function(){
+  if(!lastCode){ toast("Pehle code banao"); return; }
+  downloadBlob(new Blob([lastCode.code], {type:"text/plain"}), "milo-code." + lastCode.ext);
+  toast("Code file download ho gayi ✓");
+});
+
+/* ================= image generation (canvas art) ================= */
+function hashSeed(str){
+  var h = 2166136261;
+  for(var i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function rng(seed){
+  var s = seed || 1;
+  return function(){ s = Math.imul(s ^ (s >>> 15), 2246822519); s ^= s >>> 13; return ((s >>> 0) % 100000) / 100000; };
+}
+function styleFromPrompt(prompt, chosen){
+  if(chosen && chosen !== "auto") return chosen;
+  var p = prompt.toLowerCase();
+  if(/space|rocket|star|moon|galaxy|planet|antariksh|chand/.test(p)) return "space";
+  if(/city|shahar|building|mumbai|delhi|ahmedabad|jamnagar/.test(p)) return "city";
+  if(/ocean|sea|samundar|beach|wave|pani|nadi|river/.test(p)) return "ocean";
+  if(/abstract|pattern|design|rang|color/.test(p)) return "abstract";
+  return "sunset";
+}
+function drawScene(ctx, W, H, prompt, style, seedExtra, t){
+  var rand = rng(hashSeed(prompt + "|" + style) + (seedExtra || 0));
+  var palettes = {
+    sunset: ["#2b1055","#7597de","#ff9a5a","#ffd194"],
+    space:  ["#050816","#101b3c","#274690","#7dd3fc"],
+    city:   ["#1b2440","#3b4a7a","#e07a5f","#f2cc8f"],
+    ocean:  ["#0b3954","#087e8b","#5bc0be","#c9f2e4"],
+    abstract:["#141b26","#0f766e","#d97706","#f4f1ea"]
+  };
+  var pal = palettes[style] || palettes.sunset;
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, pal[0]); g.addColorStop(0.55, pal[1]); g.addColorStop(1, pal[2]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  var i, x, y, r;
+  if(style === "space" || style === "city"){
+    for(i = 0; i < 160; i++){
+      x = rand() * W; y = rand() * H * 0.75; r = rand() * 2 + 0.4;
+      var tw = t ? (0.55 + 0.45 * Math.sin(t * 2 + i)) : 1;
+      ctx.globalAlpha = (0.35 + rand() * 0.65) * tw;
+      ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if(style === "space"){
+    // planet
+    var px = W * (0.68 + rand() * 0.12), py = H * 0.34, pr = H * 0.17;
+    var pg = ctx.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr);
+    pg.addColorStop(0, pal[3]); pg.addColorStop(1, pal[1]);
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.fill();
+    ctx.strokeStyle = pal[3]; ctx.lineWidth = 5; ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.ellipse(px, py + pr * 0.15, pr * 1.7, pr * 0.38, -0.25, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1;
+    // small moon + ground
+    ctx.fillStyle = "#e8edf5"; ctx.beginPath(); ctx.arc(W * 0.16, H * 0.2, H * 0.055, 0, 7); ctx.fill();
+    ctx.fillStyle = "#0a0f22";
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for(x = 0; x <= W; x += 40) ctx.lineTo(x, H * 0.86 + Math.sin(x * 0.008 + rand() * 2) * 22);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  }
+  else if(style === "city"){
+    ctx.fillStyle = pal[3]; ctx.beginPath(); ctx.arc(W * 0.82, H * 0.2, H * 0.07, 0, 7); ctx.fill();
+    var bx = 0;
+    while(bx < W){
+      var bw = 46 + rand() * 70, bh = H * (0.28 + rand() * 0.42);
+      ctx.fillStyle = "rgba(10,14,28,0.92)"; ctx.fillRect(bx, H - bh, bw, bh);
+      for(var wy = H - bh + 14; wy < H - 16; wy += 24){
+        for(var wx = bx + 8; wx < bx + bw - 12; wx += 20){
+          if(rand() > 0.45){ ctx.fillStyle = rand() > 0.3 ? "#ffd97a" : "#bfe3ff"; ctx.fillRect(wx, wy, 10, 13); }
+        }
+      }
+      bx += bw + 6;
+    }
+  }
+  else if(style === "ocean"){
+    var sunY = H * 0.3 + (t ? Math.sin(t * 0.7) * 8 : 0);
+    ctx.fillStyle = "#fff3c4"; ctx.beginPath(); ctx.arc(W * 0.5, sunY, H * 0.11, 0, 7); ctx.fill();
+    for(var layer = 0; layer < 4; layer++){
+      ctx.fillStyle = ["rgba(8,80,110,.55)","rgba(8,110,140,.6)","rgba(10,140,160,.65)","rgba(6,90,120,.85)"][layer];
+      var base = H * (0.52 + layer * 0.12);
+      ctx.beginPath(); ctx.moveTo(0, H);
+      for(x = 0; x <= W; x += 16){
+        ctx.lineTo(x, base + Math.sin(x * 0.012 + layer * 1.7 + (t || 0) * (1 + layer * 0.35)) * (10 + layer * 4));
+      }
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    }
+  }
+  else if(style === "abstract"){
+    for(i = 0; i < 46; i++){
+      x = rand() * W; y = rand() * H; r = 14 + rand() * 120;
+      ctx.globalAlpha = 0.14 + rand() * 0.4;
+      ctx.fillStyle = pal[1 + Math.floor(rand() * 3)];
+      if(rand() > 0.5){ ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+      else ctx.fillRect(x - r / 2, y - r / 2, r, r * (0.4 + rand()));
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal[3]; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for(x = 0; x <= W; x += 12){
+      y = H * 0.55 + Math.sin(x * 0.014 + (t || 0) * 2) * 46;
+      if(x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  else { /* sunset */
+    var sy = H * 0.52 + (t ? Math.sin(t * 0.5) * 10 : 0);
+    var sg = ctx.createRadialGradient(W * 0.5, sy, 10, W * 0.5, sy, H * 0.34);
+    sg.addColorStop(0, "rgba(255,214,140,.95)"); sg.addColorStop(0.35, "rgba(255,154,90,.75)"); sg.addColorStop(1, "rgba(255,154,90,0)");
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#ffe3ae"; ctx.beginPath(); ctx.arc(W * 0.5, sy, H * 0.13, 0, 7); ctx.fill();
+    // birds
+    ctx.strokeStyle = "rgba(30,20,50,.8)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    for(i = 0; i < 6; i++){
+      var bx2 = W * (0.12 + rand() * 0.7) + (t ? Math.sin(t + i) * 14 : 0);
+      var by2 = H * (0.14 + rand() * 0.22), s2 = 9 + rand() * 8;
+      ctx.beginPath();
+      ctx.moveTo(bx2 - s2, by2); ctx.quadraticCurveTo(bx2 - s2 / 2, by2 - s2 * 0.7, bx2, by2);
+      ctx.quadraticCurveTo(bx2 + s2 / 2, by2 - s2 * 0.7, bx2 + s2, by2);
+      ctx.stroke();
+    }
+    // mountain layers
+    var shades = ["rgba(70,45,95,.75)","rgba(45,30,70,.88)","rgba(24,18,44,.97)"];
+    for(var L = 0; L < 3; L++){
+      ctx.fillStyle = shades[L];
+      var baseY = H * (0.62 + L * 0.13);
+      ctx.beginPath(); ctx.moveTo(0, H);
+      for(x = 0; x <= W; x += 30){
+        ctx.lineTo(x, baseY - Math.abs(Math.sin(x * (0.004 + L * 0.002) + L * 2.1 + rand() * 0.4)) * H * 0.16);
+      }
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    }
+  }
+  // caption
+  if(prompt){
+    ctx.fillStyle = "rgba(8,10,18,.45)"; ctx.fillRect(0, H - 64, W, 64);
+    ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+    ctx.font = "600 " + Math.max(19, W * 0.028) + "px 'Avenir Next','Segoe UI',sans-serif";
+    var cap = prompt.length > 58 ? prompt.slice(0, 57) + "…" : prompt;
+    ctx.fillText(cap, W / 2, H - 24, W - 40);
+    ctx.textAlign = "left";
+  }
+}
+var imgSeedExtra = 0;
+function renderImage(prompt, style){
+  var c = $("imgCanvas");
+  drawScene(c.getContext("2d"), c.width, c.height, prompt, style, imgSeedExtra, 0);
+}
+function genImageFromUI(){
+  var prompt = $("imgPrompt").value.trim() || "Agent Milo poster";
+  var style = styleFromPrompt(prompt, $("imgStyle").value);
+  renderImage(prompt, style);
+  toast("Image taiyaar hai 🎨");
+}
+$("genImgBtn").addEventListener("click", function(){ imgSeedExtra = 0; genImageFromUI(); });
+$("varyImgBtn").addEventListener("click", function(){ imgSeedExtra += 7919; genImageFromUI(); });
+$("imgPrompt").addEventListener("keydown", function(e){ if(e.key === "Enter") $("genImgBtn").click(); });
+$("dlImgBtn").addEventListener("click", function(){
+  $("imgCanvas").toBlob(function(blob){
+    if(blob){ downloadBlob(blob, "milo-image.png"); toast("PNG download ho gaya ✓"); }
+  }, "image/png");
+});
+renderImage("Agent Milo — tumhara offline dost", "sunset");
+
+/* ================= video (animated canvas + record) ================= */
+var vidAnim = null, vidStart = 0;
+function drawVideoFrame(ts){
+  var c = $("vidCanvas"), ctx = c.getContext("2d");
+  var prompt = $("vidPrompt").value.trim() || "Agent Milo";
+  var style = $("vidStyle").value;
+  if(!vidStart) vidStart = ts;
+  var t = (ts - vidStart) / 1000;
+  drawScene(ctx, c.width, c.height, "", style, 0, t);
+  // title reveal
+  var p = Math.min(1, t / 1.4);
+  ctx.globalAlpha = p;
+  ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+  ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 18;
+  ctx.font = "800 " + Math.max(30, c.width * 0.055) + "px 'Avenir Next','Segoe UI',sans-serif";
+  var title = prompt.length > 42 ? prompt.slice(0, 41) + "…" : prompt;
+  ctx.fillText(title, c.width / 2, c.height * 0.52 + (1 - p) * 26, c.width - 60);
+  ctx.font = "600 " + Math.max(16, c.width * 0.024) + "px 'Avenir Next','Segoe UI',sans-serif";
+  ctx.fillText("— made with Agent Milo, offline —", c.width / 2, c.height * 0.52 + 52 + (1 - p) * 26);
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.textAlign = "left";
+  vidAnim = requestAnimationFrame(drawVideoFrame);
+}
+function playVideo(){
+  if(vidAnim) cancelAnimationFrame(vidAnim);
+  vidStart = 0;
+  vidAnim = requestAnimationFrame(drawVideoFrame);
+}
+function stopVideo(){
+  if(vidAnim) cancelAnimationFrame(vidAnim);
+  vidAnim = null;
+}
+$("playVidBtn").addEventListener("click", function(){ playVideo(); toast("Preview chal raha hai ▶"); });
+$("stopVidBtn").addEventListener("click", function(){ stopVideo(); toast("Preview ruk gaya"); });
+$("recVidBtn").addEventListener("click", function(){
+  var c = $("vidCanvas");
+  if(!c.captureStream || typeof MediaRecorder === "undefined"){
+    toast("Is browser me video record nahi hota — Chrome/Android try karo");
+    $("vidHint").textContent = "Tumhare browser me canvas recording support nahi hai. Preview chalega, lekin video file ke liye Chrome (Android/computer) use karo.";
+    return;
+  }
+  playVideo();
+  var stream = c.captureStream(30);
+  var mime = ["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm","video/mp4"]
+    .filter(function(m){ return MediaRecorder.isTypeSupported(m); })[0];
+  var rec = new MediaRecorder(stream, mime ? {mimeType: mime} : undefined);
+  var chunks = [];
+  rec.ondataavailable = function(e){ if(e.data.size) chunks.push(e.data); };
+  rec.onstop = function(){
+    var type = mime || "video/webm";
+    var ext = type.indexOf("mp4") !== -1 ? "mp4" : "webm";
+    downloadBlob(new Blob(chunks, {type: type}), "milo-video." + ext);
+    $("recVidBtn").disabled = false;
+    $("recVidBtn").textContent = "⏺ Record + video download (4 sec)";
+    toast("Video download ho gayi 🎬");
+  };
+  rec.start();
+  $("recVidBtn").disabled = true;
+  var left = 4;
+  $("recVidBtn").textContent = "⏺ Recording… " + left + " sec";
+  var iv = setInterval(function(){
+    left--;
+    if(left > 0) $("recVidBtn").textContent = "⏺ Recording… " + left + " sec";
+    else { clearInterval(iv); rec.stop(); }
+  }, 1000);
+});
+/* first video frame (static) */
+(function(){
+  var c = $("vidCanvas");
+  drawScene(c.getContext("2d"), c.width, c.height, "", "space", 0, 0.6);
+  var ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+  ctx.font = "800 44px 'Avenir Next','Segoe UI',sans-serif";
+  ctx.fillText("Agent Milo", c.width / 2, c.height * 0.52);
+  ctx.font = "600 21px 'Avenir Next','Segoe UI',sans-serif";
+  ctx.fillText("Preview ke liye ▶ dabao", c.width / 2, c.height * 0.52 + 46);
+  ctx.textAlign = "left";
+})();
+
+/* ================= Milo's brain ================= */
+function capabilities(lang){
+  return pick(lang,
+    "I'm Agent Milo, your offline AI friend. I can:\n💬 Answer questions (coding, AI/ML, career)\n⌨️ Write code — Python, JavaScript, HTML\n🎨 Make images/posters (PNG download)\n🎬 Make short animated videos\n🧮 Do maths — try “25 * 48 + 120”\n🌐 Translate common phrases\n\nI understand English, Hindi, Hinglish and Gujarati — and I work fully offline. Try asking me something!",
+    "मैं Agent Milo हूँ, तुम्हारा offline AI दोस्त। मैं कर सकता हूँ:\n💬 सवाल-जवाब (coding, AI/ML, career)\n⌨️ कोड लिखना — Python, JavaScript, HTML\n🎨 Image/poster बनाना\n🎬 छोटा animated video बनाना\n🧮 हिसाब-किताब\n🌐 Translation\n\nमैं English, हिन्दी, Hinglish, ગુજરાતી समझता हूँ और पूरी तरह offline चलता हूँ।",
+    "Main Agent Milo hu, tumhara offline AI dost. Main ye sab kar sakta hu:\n💬 Sawal-jawab (coding, AI/ML, career)\n⌨️ Code likhna — Python, JavaScript, HTML\n🎨 Image/poster banana (PNG download)\n🎬 Chhota animated video banana\n🧮 Hisab-kitab — try karo “25 * 48 + 120”\n🌐 Translation\n\nEnglish, Hindi, Hinglish, Gujarati — sab samajhta hu, aur poora offline chalta hu. Kuch puch ke dekho!",
+    "હું Agent Milo છું, તારો offline AI મિત્ર. હું કરી શકું:\n💬 સવાલ-જવાબ (coding, AI/ML, career)\n⌨️ કોડ લખવો — Python, JavaScript, HTML\n🎨 Image/poster બનાવવું\n🎬 નાનો animated video બનાવવો\n🧮 હિસાબ-કિતાબ\n🌐 Translation\n\nહું English, हिन्दी, Hinglish, ગુજરાતી સમજું છું અને સંપૂર્ણ offline ચાલું છું.");
+}
+function offlineHelp(lang){
+  return pick(lang,
+    "Using Milo offline is easy:\n1. Tap “⬇ Download offline app” at the top — you get one file, agent-milo.html.\n2. Open that file anytime (phone Files app / computer double-click).\n3. Chat, code, image and video all work without internet.\n\nFull steps are in the “How to use” tab. 📖",
+    "Milo को offline use करना आसान है:\n1. ऊपर “⬇ Download offline app” दबाओ — एक file मिलेगी, agent-milo.html।\n2. उस file को कभी भी खोलो (phone के Files app / computer पर double-click)।\n3. Chat, code, image, video — सब बिना internet चलेगा।\n\nपूरे steps “How to use” tab में हैं। 📖",
+    "Milo ko offline use karna asaan hai bro:\n1. Upar “⬇ Download offline app” dabao — ek file milegi, agent-milo.html.\n2. Us file ko kabhi bhi kholo (phone ke Files app se / computer par double-click).\n3. Chat, code, image, video — sab bina internet chalega.\n\nPoore steps “How to use” tab me hain. 📖",
+    "Milo ને offline વાપરવું સરળ છે:\n1. ઉપર “⬇ Download offline app” દબાવો — એક file મળશે, agent-milo.html.\n2. એ file ગમે ત્યારે ખોલો.\n3. Chat, code, image, video — બધું internet વગર ચાલશે.\n\nઆખા steps “How to use” tab માં છે. 📖");
+}
+
+function handleUserText(raw){
+  var text = raw.trim();
+  if(!text) return;
+  addMsg("user", text);
+  var lang = detectLang(text);
+  var low = " " + text.toLowerCase() + " ";
+
+  var typing = addMsg("bot", "Milo soch raha hai…");
+  setTimeout(function(){
+    typing.remove();
+    respond(text, low, lang);
+  }, 380);
+}
+
+function respond(text, low, lang){
+  /* --- video request --- */
+  if(/(video|clip|reel)/.test(low) && /(banao|bana|make|create|chahiye|do|banana)/.test(low)){
+    var vPrompt = text.replace(/video|clip|reel|banao|bana do|bana|make|create|ek|chhota|please/gi,"").trim() || "Agent Milo";
+    $("vidPrompt").value = vPrompt.length > 3 ? vPrompt : "Agent Milo";
+    botSay(pick(lang,
+      "Video ready kar raha hu 🎬 Video tab khul raha hai — ▶ Preview dabao, phir “Record + download” se 4-second ki video file le lo.",
+      "Video तैयार कर रहा हूँ 🎬 Video tab खुल रहा है — ▶ Preview दबाओ, फिर “Record + download” से video file ले लो।",
+      "Video taiyaar kar raha hu 🎬 Video tab khul raha hai — ▶ Preview dabao, phir “Record + download” se 4-second ki video file le lo.",
+      "Video તૈયાર કરું છું 🎬 Video tab ખુલે છે — ▶ Preview દબાવો, પછી “Record + download” થી video file લો."));
+    setTimeout(function(){ showTab("video"); playVideo(); }, 900);
+    return;
+  }
+  /* --- image request --- */
+  if(/(image|photo|picture|poster|drawing|tasveer|tasvir|art)\b/.test(low) && /(banao|bana|make|create|draw|chahiye|do|banana|dikhao)/.test(low)){
+    var iPrompt = text.replace(/image|photo|picture|poster|drawing|tasveer|tasvir|banao|bana do|bana|make|create|draw|ki|ka|ek|please|dikhao/gi,"").trim() || "Agent Milo poster";
+    var style = styleFromPrompt(iPrompt, "auto");
+    var off = document.createElement("canvas"); off.width = 960; off.height = 640;
+    drawScene(off.getContext("2d"), 960, 640, iPrompt, style, 0, 0);
+    var url = off.toDataURL("image/png");
+    $("imgPrompt").value = iPrompt; $("imgStyle").value = style; renderImage(iPrompt, style);
+    var intro = pick(lang,
+      "Here's your image 🎨 Pasand aaye to download kar lo — Image tab me dusra version bhi bana sakte ho.",
+      "तुम्हारी image तैयार है 🎨 Download कर लो — Image tab में दूसरा version भी बना सकते हो।",
+      "Tumhari image taiyaar hai 🎨 Download kar lo — Image tab me dusra version bhi bana sakte ho.",
+      "તારી image તૈયાર છે 🎨 Download કરી લે — Image tab માં બીજું version પણ બનાવી શકાય.");
+    botSayHtml(esc(intro) + '<img class="gen" alt="Milo ki banayi image: ' + esc(iPrompt) + '" src="' + url + '">' +
+      '<div class="mini-actions"><a class="btn" href="' + url + '" download="milo-image.png">⬇ PNG download</a></div>', intro);
+    return;
+  }
+  /* --- code request --- */
+  if(/(code|program|function|script|app banao|website banao|page banao)/.test(low) &&
+     /(do|banao|bana|likho|write|make|create|chahiye|dikhao|de)/.test(low)){
+    var res = generateCode(text, "auto");
+    lastCode = res; $("codeOut").textContent = res.code; $("codePrompt").value = text;
+    codeSeq++; codeStore[codeSeq] = res;
+    var intro2 = pick(lang,
+      "Here's your " + res.lang + " code ⌨️ Copy kar lo ya file download kar lo:",
+      "तुम्हारा " + res.lang + " code तैयार है ⌨️ Copy या file download कर लो:",
+      "Tumhara " + res.lang + " code taiyaar hai ⌨️ Copy kar lo ya file download kar lo:",
+      "તારો " + res.lang + " કોડ તૈયાર છે ⌨️ Copy કે file download કરી લે:");
+    botSayHtml(esc(intro2) + "<pre>" + esc(res.code) + "</pre>" +
+      '<div class="mini-actions"><button class="btn" type="button" data-copy="' + codeSeq + '">📋 Copy code</button>' +
+      '<button class="btn" type="button" data-dl="' + codeSeq + '">⬇ Download .' + res.ext + " file</button></div>", intro2);
+    return;
+  }
+  /* --- translation --- */
+  var trMatch = low.match(/translate[:\s]+(.+?)\s*$/) || low.match(/(.+?)\s+(ka matlab|means|meaning)/);
+  if(trMatch){
+    var phrase = trMatch[1].trim().replace(/[?.!]+$/,"");
+    var hit = DICT[phrase];
+    if(hit){
+      botSay("“" + phrase + "”\n🇮🇳 Hindi: " + hit.hi + "\n🟠 Gujarati: " + hit.gu);
+    } else {
+      botSay(pick(lang,
+        "Ye phrase mere offline dictionary me nahi hai. Main common phrases janta hu — try: hello, thank you, good morning, friend, water, congratulations…",
+        "यह phrase मेरी offline dictionary में नहीं है। Common phrases try करो: hello, thank you, good morning, friend…",
+        "Ye phrase meri offline dictionary me nahi hai bro. Common wale try karo: hello, thank you, good morning, friend, water, congratulations…",
+        "આ phrase મારી offline dictionary માં નથી. Common phrases try કર: hello, thank you, good morning, friend…"));
+    }
+    return;
+  }
+  /* --- maths --- */
+  var math = tryMath(text);
+  if(math && (/^[\d\s.+\-*/()%,×÷]+$/.test(text.trim()) || /(kitna|calculate|hisab|plus|minus|times|divided|answer|jawab|=)/.test(low))){
+    botSay("🧮 " + math.expr + " = " + math.value);
+    return;
+  }
+  /* --- date / time --- */
+  if(/(time|samay|baje|date|tarikh|aaj ka din|what day)/.test(low)){
+    var now = new Date();
+    botSay("🕐 " + now.toLocaleString(undefined, {weekday:"long", day:"numeric", month:"long", year:"numeric", hour:"numeric", minute:"2-digit"}));
+    return;
+  }
+  /* --- offline / download / how to use --- */
+  if(/(offline|download|install|kaise use|how to use|use karu|use karun|chalau|chalana)/.test(low)){
+    botSay(offlineHelp(lang)); return;
+  }
+  /* --- greetings --- */
+  if(/^\s*(hi|hii+|hello|hey|namaste|namaskar|kem cho|kaise ho|kya haal|yo|hola|good morning|good evening|good afternoon|suprabhat|shubh)[\s!.]*$/i.test(text) ||
+     /(नमस्ते|કેમ છો|હેલો|હાય)/.test(text)){
+    botSay(pick(lang,
+      "Hello Mihir! 👋 Main Milo hu. Kuch pucho — code, image, video, ya koi sawal. Kya karna hai aaj?",
+      "नमस्ते Mihir! 👋 मैं Milo हूँ। कुछ पूछो — code, image, video या कोई सवाल। आज क्या करना है?",
+      "Hello Mihir bro! 👋 Main Milo hu. Kuch pucho — code, image, video, ya koi sawal. Aaj kya karna hai?",
+      "નમસ્તે Mihir! 👋 હું Milo છું. કંઈક પૂછ — code, image, video કે કોઈ સવાલ. આજે શું કરવું છે?"));
+    return;
+  }
+  if(/(bye|alvida|good night|shubh ratri|see you|phir milenge)/.test(low) || /शुभ रात्रि|શુભ રાત્રિ/.test(text)){
+    botSay(pick(lang,
+      "Bye Mihir! 👋 Jab bhi zaroorat ho, Milo yahi milega — offline bhi. Dhyan rakhna!",
+      "अलविदा Mihir! 👋 जब भी ज़रूरत हो, Milo यहीं मिलेगा — offline भी।",
+      "Bye Mihir bro! 👋 Jab bhi zaroorat ho, Milo yahi milega — offline bhi. Dhyan rakhna!",
+      "આવજો Mihir! 👋 જરૂર પડે ત્યારે Milo અહીં જ મળશે — offline પણ."));
+    return;
+  }
+  if(/(thank|shukriya|dhanyavaad|dhanyavad|aabhar|thanks)/.test(low) || /धन्यवाद|આભાર/.test(text)){
+    botSay(pick(lang,
+      "You're welcome! 😊 Aur kuch chahiye to bas bol do.",
+      "कोई बात नहीं! 😊 और कुछ चाहिए तो बोल दो।",
+      "Koi baat nahi bro! 😊 Aur kuch chahiye to bas bol do.",
+      "કોઈ વાત નહીં! 😊 બીજું કંઈ જોઈએ તો કહી દે."));
+    return;
+  }
+  /* --- who / what can you do --- */
+  if(/(tum kaun|aap kaun|who are you|your name|tumhara naam|tera naam|kya kar sakte|kya kar sakta|what can you do|help|madad|shun kari|શું કરી|क्या कर सकते|तुम कौन)/.test(low)){
+    botSay(capabilities(lang)); return;
+  }
+  if(/(kaise ho|how are you|kem cho|kya haal)/.test(low) || /कैसे हो|કેમ છો/.test(text)){
+    botSay(pick(lang,
+      "Main badhiya hu, full charge! 🔋 Tum batao, aaj kya banayein — code, image ya video?",
+      "मैं बढ़िया हूँ, full charge! 🔋 तुम बताओ, आज क्या बनाएँ?",
+      "Main badhiya hu bro, full charge! 🔋 Tum batao, aaj kya banayein — code, image ya video?",
+      "હું મજામાં છું, full charge! 🔋 તું કહે, આજે શું બનાવીએ?"));
+    return;
+  }
+  if(/(joke|hasao|funny|mazak)/.test(low)){
+    botSay(pick(lang,
+      "Ek programmer joke 😄\n\nProgrammer ki biwi: “Bazaar se ek bread le aana, aur agar ande hon to 12 le aana.”\nProgrammer 12 bread le aaya. Kyunki ande the. 🍞",
+      "एक programmer joke 😄\n\nपत्नी: “एक bread ले आना, और अगर अंडे हों तो 12 ले आना।”\nProgrammer 12 bread ले आया — क्योंकि अंडे थे! 🍞",
+      "Ek programmer joke suno 😄\n\nBiwi: “Bazaar se ek bread le aana, aur agar ande hon to 12 le aana.”\nProgrammer 12 bread le aaya. Kyunki ande the. 🍞",
+      "એક programmer joke 😄\n\nપત્ની: “એક bread લાવજે, અને ઈંડા હોય તો 12 લાવજે.”\nProgrammer 12 bread લઈ આવ્યો — કારણ કે ઈંડા હતા! 🍞"));
+    return;
+  }
+  if(/(interview ke sawal|mock interview|sawal pucho|questions pucho)/.test(low)){
+    botSay("Mock interview shuru karte hain 🎤 Ek-ek karke jawab do:\n\n1. Apne baare me 1 minute me batao.\n2. Tumhara sabse strong project kaunsa hai aur kyun?\n3. Supervised aur unsupervised learning me farak?\n4. Overfitting kya hota hai, kaise rokte hain?\n5. SQL me JOIN kya karta hai?\n\nPehle sawal ka jawab likho, main feedback dunga — ya kisi sawal ka jawab chahiye to wahi puch lo.");
+    return;
+  }
+  /* --- knowledge topics --- */
+  for(var i = 0; i < TOPICS.length; i++){
+    var topic = TOPICS[i];
+    for(var j = 0; j < topic.keys.length; j++){
+      if(low.indexOf(topic.keys[j]) !== -1){
+        botSay(pick(lang, topic.en, topic.hi, topic.en, topic.gu));
+        return;
+      }
+    }
+  }
+  /* --- honest fallback --- */
+  botSay(pick(lang,
+    "Sach bolu to ye sawal mere offline dimaag me nahi hai — main jhootha jawab nahi banana chahta. 🙏\n\nMain in cheezon me pakka hu: coding (Python/JS/HTML), AI/ML basics, resume/interview tips, hisab-kitab, translation, aur image/video banana.\n\nTry karo: “Machine learning kya hai?” ya “Python me calculator ka code do”.",
+    "सच कहूँ तो यह सवाल मेरे offline दिमाग में नहीं है — मैं झूठा जवाब नहीं बनाना चाहता। 🙏\n\nमैं इनमें पक्का हूँ: coding, AI/ML basics, resume/interview tips, हिसाब, translation, image/video बनाना।\n\nTry करो: “Machine learning kya hai?”",
+    "Sach bolu bro, ye sawal mere offline dimaag me nahi hai — jhootha jawab nahi banana chahta. 🙏\n\nMain in cheezon me pakka hu: coding (Python/JS/HTML), AI/ML basics, resume/interview tips, hisab-kitab, translation, aur image/video banana.\n\nTry karo: “Machine learning kya hai?” ya “Python me calculator ka code do”.",
+    "સાચું કહું તો આ સવાલ મારા offline દિમાગમાં નથી — ખોટો જવાબ નથી બનાવવો. 🙏\n\nહું આમાં પાકો છું: coding, AI/ML basics, resume/interview tips, હિસાબ, translation, image/video બનાવવું.\n\nTry કર: “Machine learning kya hai?”"));
+}
+
+/* copy / download buttons inside chat */
+messagesEl.addEventListener("click", function(e){
+  var copyBtn = e.target.closest("[data-copy]");
+  var dlBtn = e.target.closest("[data-dl]");
+  if(copyBtn){
+    var r1 = codeStore[copyBtn.getAttribute("data-copy")];
+    if(r1) copyText(r1.code, "Code copy ho gaya ✓");
+  }
+  if(dlBtn){
+    var r2 = codeStore[dlBtn.getAttribute("data-dl")];
+    if(r2){ downloadBlob(new Blob([r2.code], {type:"text/plain"}), "milo-code." + r2.ext); toast("Code file download ho gayi ✓"); }
+  }
+});
+
+/* composer */
+var input = $("chatInput");
+$("composer").addEventListener("submit", function(e){
+  e.preventDefault();
+  var v = input.value;
+  input.value = ""; input.style.height = "auto";
+  handleUserText(v);
+});
+input.addEventListener("keydown", function(e){
+  if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("composer").requestSubmit(); }
+});
+input.addEventListener("input", function(){
+  input.style.height = "auto";
+  input.style.height = Math.min(130, input.scrollHeight) + "px";
+});
+document.querySelectorAll("#chips button").forEach(function(b){
+  b.addEventListener("click", function(){ handleUserText(b.textContent); });
+});
+
+/* voice input (browser dependent) */
+$("micBtn").addEventListener("click", function(){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ toast("Is browser me voice input nahi hai — type kar do"); return; }
+  var rec = new SR();
+  var sel = $("langSel").value;
+  rec.lang = sel === "hi" || sel === "hinglish" ? "hi-IN" : sel === "gu" ? "gu-IN" : "en-IN";
+  rec.interimResults = false;
+  toast("Boliye… 🎤 sun raha hu");
+  rec.onresult = function(e){
+    var said = e.results[0][0].transcript;
+    handleUserText(said);
+  };
+  rec.onerror = function(){ toast("Awaaz samajh nahi aayi — type kar do"); };
+  try{ rec.start(); }catch(err){ toast("Mic shuru nahi hua"); }
+});
+})();
+</script>
+</body>
+</html>
